@@ -1,7 +1,11 @@
 # DoksliVirall
 
-Monorepo awal untuk dua aplikasi terpisah:
-- `apps/public`: galeri tautan publik
-- `apps/admin`: panel admin
+DoksliVirall Website and Admin CMS.
 
-Keduanya menggunakan satu project Supabase. Baca `SETUP.md` sebelum menjalankan.
+Monorepo untuk dua aplikasi terpisah:
+- `apps/public`: website galeri tautan publik.
+- `apps/admin`: panel admin CMS.
+
+Keduanya menggunakan satu project Supabase.
+
+Baca `SETUP.md` sebelum menjalankan proyek.
