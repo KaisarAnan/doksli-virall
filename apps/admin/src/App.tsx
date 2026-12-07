@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  LogOut, Plus, LayoutDashboard, Tags, Trash2, Pencil, X
+  LogOut, Plus, LayoutDashboard, Tags, Trash2, Pencil, X, Upload, Copy, Image
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -44,6 +44,10 @@ export default function App() {
   const [categoryName, setCategoryName] = useState('');
   const [categoryDescription, setCategoryDescription] = useState('');
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [uploadedImageUrl, setUploadedImageUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   async function load() {
     if (!supabase) return;
@@ -308,6 +312,65 @@ export default function App() {
     if (!error) await load();
   }
 
+  function chooseImage(file?: File) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setMessage('Format foto harus JPG, PNG, atau WebP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage('Ukuran foto maksimal 5 MB.');
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setImageFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setUploadedImageUrl('');
+    setMessage('Foto siap diunggah.');
+  }
+
+  async function uploadImage() {
+    if (!supabase || !imageFile) return;
+    setUploading(true);
+    setMessage('Sedang mengunggah foto...');
+
+    const extension = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const path = Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + extension;
+
+    const { error } = await supabase.storage
+      .from('doksli-images')
+      .upload(path, imageFile, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: imageFile.type
+      });
+
+    if (error) {
+      setMessage('Upload gagal: ' + error.message);
+      setUploading(false);
+      return;
+    }
+
+    const { data } = supabase.storage
+      .from('doksli-images')
+      .getPublicUrl(path);
+
+    setUploadedImageUrl(data.publicUrl);
+    setThumbnail(data.publicUrl);
+    setMessage('Foto berhasil diunggah. URL juga dimasukkan ke kolom thumbnail.');
+    setUploading(false);
+  }
+
+  async function copyImageUrl() {
+    if (!uploadedImageUrl) return;
+    try {
+      await navigator.clipboard.writeText(uploadedImageUrl);
+      setMessage('URL foto berhasil disalin.');
+    } catch {
+      setMessage('Gagal menyalin otomatis. Silakan salin URL dari kolom.');
+    }
+  }
+
   if (recoveryMode) {
     return (
       <main className="login">
@@ -355,6 +418,9 @@ export default function App() {
         <h2>✦ DoksliVirall</h2>
         <p><LayoutDashboard size={16} /> Dashboard</p>
         <p><Tags size={16} /> Manajemen kategori</p>
+        <button className="nav-button" onClick={() => document.getElementById('photo-uploader')?.scrollIntoView({ behavior: 'smooth' })}>
+          <Image size={16} /> Foto to URL
+        </button>
         <button className="out" onClick={() => supabase?.auth.signOut()}>
           <LogOut size={16} /> Keluar
         </button>
@@ -366,6 +432,42 @@ export default function App() {
         <p>Kelola tautan dan kategori publik DoksliVirall.</p>
 
         {message && <div className="msg">{message}</div>}
+
+        <section className="photo-panel" id="photo-uploader">
+          <h2><Image size={19} /> Foto to URL</h2>
+          <p>Pilih foto dari galeri HP, lalu unggah untuk mendapatkan URL publik.</p>
+
+          <label className="file-picker">
+            <Upload size={18} /> Pilih foto
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={e => chooseImage(e.target.files?.[0])}
+            />
+          </label>
+
+          {previewUrl && (
+            <div className="photo-preview">
+              <img src={previewUrl} alt="Preview foto yang akan diunggah" />
+              <small>{imageFile?.name}</small>
+            </div>
+          )}
+
+          <button type="button" onClick={uploadImage}
+            disabled={!imageFile || uploading}>
+            <Upload size={16} /> {uploading ? 'Mengunggah...' : 'Upload dan buat URL'}
+          </button>
+
+          {uploadedImageUrl && (
+            <div className="url-result">
+              <label>URL foto publik</label>
+              <input readOnly value={uploadedImageUrl} />
+              <button type="button" onClick={copyImageUrl}>
+                <Copy size={15} /> Salin URL
+              </button>
+            </div>
+          )}
+        </section>
 
         <form className="add" onSubmit={saveLink}>
           <h2>
