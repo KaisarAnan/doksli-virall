@@ -185,14 +185,14 @@ export default function App() {
 
       <section className="hero">
         <div className="hero-glow" />
-        <span className="eyebrow">DIGITAL LINK GALLERY</span>
+        <span className="eyebrow">SEMUA DOKSLI VIRAL</span>
         <h1>
-          Temukan tautan
+          Temukan doksli
           <br />
-          <span>favoritmu.</span>
+          <span>favorit mu</span>
         </h1>
         <p className="sub">
-          Kumpulan tautan pilihan dalam satu ruang.
+          Kumpulan video viral
         </p>
 
         <label className="search">
