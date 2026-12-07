@@ -39,6 +39,7 @@ export default function App() {
   const [description, setDescription] = useState('');
   const [thumbnail, setThumbnail] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [editingLink, setEditingLink] = useState<string | null>(null);
 
   const [categoryName, setCategoryName] = useState('');
   const [categoryDescription, setCategoryDescription] = useState('');
@@ -131,40 +132,93 @@ export default function App() {
     await supabase.auth.signOut();
   }
 
-  async function addLink(e: React.FormEvent) {
+  function clearLinkForm() {
+    setTitle('');
+    setUrl('');
+    setDescription('');
+    setThumbnail('');
+    setCategoryId('');
+    setEditingLink(null);
+  }
+
+  async function saveLink(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase) return;
 
-    const { error } = await supabase.from('links').insert({
-      title,
-      target_url: url,
-      description: description || null,
-      thumbnail_url: thumbnail || null,
+    const values = {
+      title: title.trim(),
+      target_url: url.trim(),
+      description: description.trim() || null,
+      thumbnail_url: thumbnail.trim() || null,
       category_id: categoryId || null,
-      is_published: false
-    });
+      updated_at: new Date().toISOString()
+    };
 
-    setMessage(error?.message || 'Tautan berhasil disimpan sebagai draft.');
+    const result = editingLink
+      ? await supabase.from('links').update(values).eq('id', editingLink)
+      : await supabase.from('links').insert({
+          ...values,
+          is_published: false
+        });
 
-    if (!error) {
-      setTitle('');
-      setUrl('');
-      setDescription('');
-      setThumbnail('');
-      setCategoryId('');
-      load();
+    if (result.error) {
+      setMessage(result.error.message);
+      return;
     }
+
+    setMessage(editingLink
+      ? 'Konten berhasil diperbarui.'
+      : 'Tautan berhasil disimpan sebagai draft.');
+
+    clearLinkForm();
+    await load();
+  }
+
+  function editLink(item: LinkRow) {
+    setEditingLink(item.id);
+    setTitle(item.title);
+    setUrl(item.target_url);
+    setDescription(item.description || '');
+    setThumbnail(item.thumbnail_url || '');
+    setCategoryId(item.category_id || '');
+    setMessage(`Sedang mengedit: ${item.title}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function deleteLink(item: LinkRow) {
+    if (!supabase) return;
+
+    if (!window.confirm(`Hapus konten "${item.title}" secara permanen?`)) {
+      return;
+    }
+
+    const { error } = await supabase.from('links')
+      .delete()
+      .eq('id', item.id);
+
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+
+    if (editingLink === item.id) clearLinkForm();
+
+    setMessage('Konten berhasil dihapus.');
+    await load();
   }
 
   async function publish(id: string, value: boolean) {
     if (!supabase) return;
 
     const { error } = await supabase.from('links')
-      .update({ is_published: value })
+      .update({
+        is_published: value,
+        updated_at: new Date().toISOString()
+      })
       .eq('id', id);
 
     setMessage(error?.message || 'Status publikasi diperbarui.');
-    load();
+    if (!error) await load();
   }
 
   function makeSlug(value: string) {
@@ -207,7 +261,7 @@ export default function App() {
     setCategoryName('');
     setCategoryDescription('');
     setEditingCategory(null);
-    load();
+    await load();
   }
 
   function editCategory(category: Category) {
@@ -227,7 +281,7 @@ export default function App() {
       .eq('id', category.id);
 
     setMessage(error?.message || 'Status kategori diperbarui.');
-    load();
+    if (!error) await load();
   }
 
   async function deleteCategory(category: Category) {
@@ -251,7 +305,7 @@ export default function App() {
       .eq('id', category.id);
 
     setMessage(error?.message || 'Kategori berhasil dihapus.');
-    load();
+    if (!error) await load();
   }
 
   if (recoveryMode) {
@@ -313,8 +367,11 @@ export default function App() {
 
         {message && <div className="msg">{message}</div>}
 
-        <form className="add" onSubmit={addLink}>
-          <h2><Plus size={18} /> Tambah tautan</h2>
+        <form className="add" onSubmit={saveLink}>
+          <h2>
+            {editingLink ? <Pencil size={18} /> : <Plus size={18} />}
+            {editingLink ? 'Edit konten' : 'Tambah tautan'}
+          </h2>
 
           <input placeholder="Judul konten" value={title}
             onChange={e => setTitle(e.target.value)} required />
@@ -339,7 +396,15 @@ export default function App() {
             ))}
           </select>
 
-          <button>Simpan sebagai draft</button>
+          <button>
+            {editingLink ? 'Simpan perubahan' : 'Simpan sebagai draft'}
+          </button>
+
+          {editingLink && (
+            <button type="button" className="cancel" onClick={clearLinkForm}>
+              <X size={15} /> Batal edit
+            </button>
+          )}
         </form>
 
         <section className="category-panel">
@@ -402,15 +467,26 @@ export default function App() {
             const category = categories.find(c => c.id === r.category_id);
             return (
               <article key={r.id}>
-                <div>
+                <div className="item-info">
                   <b>{r.title}</b>
                   <small>
                     {category?.name || 'Tanpa kategori'} · {r.click_count} klik · {r.is_published ? 'Dipublikasikan' : 'Draft'}
                   </small>
+                  {r.thumbnail_url && (
+                    <small className="item-url">Foto: {r.thumbnail_url}</small>
+                  )}
                 </div>
-                <button onClick={() => publish(r.id, !r.is_published)}>
-                  {r.is_published ? 'Jadikan draft' : 'Publikasikan'}
-                </button>
+                <div className="actions">
+                  <button onClick={() => editLink(r)}>
+                    <Pencil size={15} /> Edit
+                  </button>
+                  <button onClick={() => publish(r.id, !r.is_published)}>
+                    {r.is_published ? 'Jadikan draft' : 'Publikasikan'}
+                  </button>
+                  <button className="delete" onClick={() => deleteLink(r)}>
+                    <Trash2 size={15} /> Hapus
+                  </button>
+                </div>
               </article>
             );
           })}

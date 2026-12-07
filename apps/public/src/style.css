@@ -3,7 +3,7 @@
 :root {
   font-family: 'DM Sans', sans-serif;
   color: #e5e2ed;
-  background: #101116;
+  background: #080b10;
   font-synthesis: none;
   color-scheme: dark;
 }
@@ -20,8 +20,8 @@ body {
   margin: 0;
   min-width: 320px;
   background:
-    radial-gradient(ellipse at 50% 0%, #292538 0%, transparent 38%),
-    #101116;
+    radial-gradient(ellipse at 50% 0%, #102638 0%, transparent 38%),
+    #080b10;
 }
 
 button, input {
@@ -62,14 +62,14 @@ button {
   height: 34px;
   display: grid;
   place-items: center;
-  color: #aaa0c9;
-  background: #252333;
-  border: 1px solid #393448;
+  color: #70dfff;
+  background: #142331;
+  border: 1px solid #294052;
   border-radius: 10px;
 }
 
 .brand-accent {
-  color: #aaa0c9;
+  color: #70dfff;
 }
 
 .nav-actions {
@@ -107,7 +107,7 @@ button {
 .menu-button.active,
 .menu-close:hover {
   background: #292637;
-  border-color: #77708e;
+  border-color: #25bfff;
   color: #d8ccef;
   transform: translateY(-2px);
 }
@@ -176,7 +176,7 @@ button {
 }
 
 .category-option.selected {
-  box-shadow: inset 2px 0 #aaa0c9;
+  box-shadow: inset 2px 0 #70dfff;
 }
 
 .menu-empty {
@@ -208,7 +208,7 @@ button {
 .eyebrow {
   font-size: 10px;
   letter-spacing: 2.3px;
-  color: #aaa0c9;
+  color: #70dfff;
   font-weight: 700;
 }
 
@@ -241,12 +241,12 @@ button {
   display: flex;
   align-items: center;
   gap: 11px;
-  color: #aaa0c9;
+  color: #70dfff;
   transition: .25s ease;
 }
 
 .search:focus-within {
-  border-color: #77708e;
+  border-color: #25bfff;
   box-shadow: 0 0 22px #9b8ab51a;
 }
 
@@ -377,7 +377,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: linear-gradient(110deg, #77708e, #66778f);
+  background: linear-gradient(110deg, #25bfff, #66778f);
   color: #f5f2fa;
   border: 1px solid #8d83a4;
   border-radius: 8px;
@@ -391,7 +391,7 @@ button {
 .watch-button:hover {
   transform: translateY(-2px);
   filter: brightness(1.12);
-  box-shadow: 0 5px 18px #77708e35;
+  box-shadow: 0 5px 18px #25bfff35;
 }
 
 .watch-button:active {
@@ -467,7 +467,7 @@ footer {
 }
 
 footer span:first-child {
-  color: #aaa0c9;
+  color: #70dfff;
   font-weight: 700;
 }
 
