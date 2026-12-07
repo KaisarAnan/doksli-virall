@@ -1022,3 +1022,12 @@ footer span:first-child {
   border-radius: 99px;
   background: #7894A8;
 }
+
+.detail-views {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 18px;
+  color: var(--text-secondary, #929BA6);
+  font-size: 13px;
+}

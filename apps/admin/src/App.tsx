@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  LogOut, Plus, LayoutDashboard, Tags, Trash2, Pencil, X, Upload, Copy, Image
+  LogOut, Plus, LayoutDashboard, Tags, Trash2, Pencil, X,
+  Upload, Copy, Image, Menu, FileText, Home, ExternalLink,
+  CheckCircle2, Clock3, Eye
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -21,7 +23,16 @@ type LinkRow = {
   category_id: string | null;
   is_published: boolean;
   click_count: number;
+  public_view_count: number;
+  internal_view_count: number;
 };
+
+const navItems = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'konten', label: 'Kelola Konten', icon: FileText },
+  { id: 'kategori', label: 'Kategori', icon: Tags },
+  { id: 'foto-url', label: 'Foto to URL', icon: Image }
+];
 
 export default function App() {
   const [session, setSession] = useState<any>(null);
@@ -29,6 +40,11 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [recoveryMode, setRecoveryMode] = useState(false);
+
+  const [page, setPage] = useState(
+    () => window.location.hash.replace('#', '') || 'dashboard'
+  );
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [rows, setRows] = useState<LinkRow[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -39,30 +55,61 @@ export default function App() {
   const [description, setDescription] = useState('');
   const [thumbnail, setThumbnail] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [publicViewCount, setPublicViewCount] = useState('0');
   const [editingLink, setEditingLink] = useState<string | null>(null);
 
   const [categoryName, setCategoryName] = useState('');
   const [categoryDescription, setCategoryDescription] = useState('');
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
+
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploadedImageUrl, setUploadedImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
 
+  function navigate(nextPage: string) {
+    setPage(nextPage);
+    window.location.hash = nextPage;
+    setSidebarOpen(false);
+    setMessage('');
+  }
+
+  useEffect(() => {
+    function handleHashChange() {
+      const next = window.location.hash.replace('#', '') || 'dashboard';
+      setPage(navItems.some(item => item.id === next) ? next : 'dashboard');
+      setSidebarOpen(false);
+    }
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   async function load() {
     if (!supabase) return;
 
-    const [linksResult, categoriesResult] = await Promise.all([
+    const [linksResult, categoriesResult, viewsResult] = await Promise.all([
       supabase.from('links')
-        .select('id,title,target_url,description,thumbnail_url,category_id,is_published,click_count')
+        .select('id,title,target_url,description,thumbnail_url,category_id,is_published,click_count,public_view_count')
         .order('created_at', { ascending: false }),
       supabase.from('categories')
         .select('id,name,slug,description,is_active')
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: true }),
+      supabase.from('link_internal_views').select('link_id,view_count')
     ]);
 
     if (linksResult.error) setMessage(linksResult.error.message);
-    else setRows((linksResult.data || []) as LinkRow[]);
+    else {
+      const internalViews = new Map(
+        (viewsResult.data || []).map(item => [item.link_id, Number(item.view_count || 0)])
+      );
+      setRows((linksResult.data || []).map(item => ({
+        ...item,
+        public_view_count: Number(item.public_view_count || 0),
+        internal_view_count: internalViews.get(item.id) || 0
+      })) as LinkRow[]);
+    }
+    if (viewsResult.error) setMessage('Gagal mengambil view internal: ' + viewsResult.error.message);
 
     if (categoriesResult.error) setMessage(categoriesResult.error.message);
     else setCategories((categoriesResult.data || []) as Category[]);
@@ -142,6 +189,7 @@ export default function App() {
     setDescription('');
     setThumbnail('');
     setCategoryId('');
+    setPublicViewCount('0');
     setEditingLink(null);
   }
 
@@ -155,6 +203,7 @@ export default function App() {
       description: description.trim() || null,
       thumbnail_url: thumbnail.trim() || null,
       category_id: categoryId || null,
+      public_view_count: Math.max(0, Math.floor(Number(publicViewCount) || 0)),
       updated_at: new Date().toISOString()
     };
 
@@ -185,6 +234,7 @@ export default function App() {
     setDescription(item.description || '');
     setThumbnail(item.thumbnail_url || '');
     setCategoryId(item.category_id || '');
+    setPublicViewCount(String(item.public_view_count || 0));
     setMessage(`Sedang mengedit: ${item.title}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -314,14 +364,17 @@ export default function App() {
 
   function chooseImage(file?: File) {
     if (!file) return;
+
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setMessage('Format foto harus JPG, PNG, atau WebP.');
       return;
     }
+
     if (file.size > 5 * 1024 * 1024) {
       setMessage('Ukuran foto maksimal 5 MB.');
       return;
     }
+
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setImageFile(file);
     setPreviewUrl(URL.createObjectURL(file));
@@ -331,11 +384,13 @@ export default function App() {
 
   async function uploadImage() {
     if (!supabase || !imageFile) return;
+
     setUploading(true);
     setMessage('Sedang mengunggah foto...');
 
     const extension = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const path = Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + extension;
+    const path = Date.now() + '-' +
+      Math.random().toString(36).slice(2) + '.' + extension;
 
     const { error } = await supabase.storage
       .from('doksli-images')
@@ -363,6 +418,7 @@ export default function App() {
 
   async function copyImageUrl() {
     if (!uploadedImageUrl) return;
+
     try {
       await navigator.clipboard.writeText(uploadedImageUrl);
       setMessage('URL foto berhasil disalin.');
@@ -371,6 +427,11 @@ export default function App() {
     }
   }
 
+  const publishedCount = rows.filter(row => row.is_published).length;
+  const draftCount = rows.length - publishedCount;
+  const activeCategoryCount = categories.filter(item => item.is_active).length;
+  const totalClicks = rows.reduce((total, row) => total + (row.click_count || 0), 0);
+
   if (recoveryMode) {
     return (
       <main className="login">
@@ -378,10 +439,14 @@ export default function App() {
           <p className="eyebrow">DOKSLIVIRALL CMS</p>
           <h1>Password Baru</h1>
           <p>Masukkan password baru untuk akun admin.</p>
-          <input type="password" placeholder="Password baru"
+          <input
+            type="password"
+            placeholder="Password baru"
             value={newPassword}
             onChange={e => setNewPassword(e.target.value)}
-            minLength={8} required />
+            minLength={8}
+            required
+          />
           <button>Simpan Password Baru</button>
           {message && <small>{message}</small>}
         </form>
@@ -396,14 +461,22 @@ export default function App() {
           <p className="eyebrow">DOKSLIVIRALL CMS</p>
           <h1>Admin Login</h1>
           <p>Masuk menggunakan akun admin Supabase.</p>
-          <input type="email" placeholder="Email"
-            value={email} onChange={e => setEmail(e.target.value)}
-            required />
-          <input type="password" placeholder="Password"
-            value={password} onChange={e => setPassword(e.target.value)}
-            required />
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            required
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            required
+          />
           <button>Masuk</button>
-          <button type="button" onClick={resetPassword}>
+          <button type="button" className="login-secondary" onClick={resetPassword}>
             Lupa Password?
           </button>
           {message && <small>{message}</small>}
@@ -412,188 +485,408 @@ export default function App() {
     );
   }
 
+  const currentPage = navItems.find(item => item.id === page) || navItems[0];
+
   return (
-    <main className="layout">
-      <aside>
-        <h2>✦ DoksliVirall</h2>
-        <p><LayoutDashboard size={16} /> Dashboard</p>
-        <p><Tags size={16} /> Manajemen kategori</p>
-        <button className="nav-button" onClick={() => document.getElementById('photo-uploader')?.scrollIntoView({ behavior: 'smooth' })}>
-          <Image size={16} /> Foto to URL
-        </button>
-        <button className="out" onClick={() => supabase?.auth.signOut()}>
-          <LogOut size={16} /> Keluar
-        </button>
-      </aside>
+    <main className="admin-shell">
+      {sidebarOpen && (
+        <button
+          className="sidebar-backdrop"
+          aria-label="Tutup menu"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-      <section className="content">
-        <p className="eyebrow">CONTROL CENTER</p>
-        <h1>Dashboard</h1>
-        <p>Kelola tautan dan kategori publik DoksliVirall.</p>
-
-        {message && <div className="msg">{message}</div>}
-
-        <section className="photo-panel" id="photo-uploader">
-          <h2><Image size={19} /> Foto to URL</h2>
-          <p>Pilih foto dari galeri HP, lalu unggah untuk mendapatkan URL publik.</p>
-
-          <label className="file-picker">
-            <Upload size={18} /> Pilih foto
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={e => chooseImage(e.target.files?.[0])}
-            />
-          </label>
-
-          {previewUrl && (
-            <div className="photo-preview">
-              <img src={previewUrl} alt="Preview foto yang akan diunggah" />
-              <small>{imageFile?.name}</small>
-            </div>
-          )}
-
-          <button type="button" onClick={uploadImage}
-            disabled={!imageFile || uploading}>
-            <Upload size={16} /> {uploading ? 'Mengunggah...' : 'Upload dan buat URL'}
-          </button>
-
-          {uploadedImageUrl && (
-            <div className="url-result">
-              <label>URL foto publik</label>
-              <input readOnly value={uploadedImageUrl} />
-              <button type="button" onClick={copyImageUrl}>
-                <Copy size={15} /> Salin URL
-              </button>
-            </div>
-          )}
-        </section>
-
-        <form className="add" onSubmit={saveLink}>
-          <h2>
-            {editingLink ? <Pencil size={18} /> : <Plus size={18} />}
-            {editingLink ? 'Edit konten' : 'Tambah tautan'}
-          </h2>
-
-          <input placeholder="Judul konten" value={title}
-            onChange={e => setTitle(e.target.value)} required />
-
-          <input type="url" placeholder="https://alamat-tautan.com"
-            value={url} onChange={e => setUrl(e.target.value)}
-            required />
-
-          <textarea placeholder="Deskripsi konten (opsional)"
-            value={description}
-            onChange={e => setDescription(e.target.value)} />
-
-          <input type="url" placeholder="URL thumbnail gambar (opsional)"
-            value={thumbnail}
-            onChange={e => setThumbnail(e.target.value)} />
-
-          <select value={categoryId}
-            onChange={e => setCategoryId(e.target.value)}>
-            <option value="">Tanpa kategori</option>
-            {categories.filter(c => c.is_active).map(c => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-
-          <button>
-            {editingLink ? 'Simpan perubahan' : 'Simpan sebagai draft'}
-          </button>
-
-          {editingLink && (
-            <button type="button" className="cancel" onClick={clearLinkForm}>
-              <X size={15} /> Batal edit
-            </button>
-          )}
-        </form>
-
-        <section className="category-panel">
-          <h2><Tags size={18} /> Manajemen kategori</h2>
-
-          <form className="category-form" onSubmit={saveCategory}>
-            <input placeholder="Nama kategori"
-              value={categoryName}
-              onChange={e => setCategoryName(e.target.value)}
-              required />
-
-            <textarea placeholder="Deskripsi kategori (opsional)"
-              value={categoryDescription}
-              onChange={e => setCategoryDescription(e.target.value)} />
-
-            <button>
-              {editingCategory ? 'Simpan perubahan' : 'Tambah kategori'}
-            </button>
-
-            {editingCategory && (
-              <button type="button" className="cancel"
-                onClick={() => {
-                  setEditingCategory(null);
-                  setCategoryName('');
-                  setCategoryDescription('');
-                }}>
-                <X size={15} /> Batal edit
-              </button>
-            )}
-          </form>
-
-          <div className="category-list">
-            {categories.map(category => (
-              <article key={category.id}>
-                <div>
-                  <b>{category.name}</b>
-                  <small>/{category.slug} · {category.is_active ? 'Aktif' : 'Nonaktif'}</small>
-                </div>
-                <div className="actions">
-                  <button onClick={() => editCategory(category)}>
-                    <Pencil size={15} /> Edit
-                  </button>
-                  <button onClick={() => toggleCategory(category)}>
-                    {category.is_active ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
-                  <button className="delete"
-                    onClick={() => deleteCategory(category)}>
-                    <Trash2 size={15} /> Hapus
-                  </button>
-                </div>
-              </article>
-            ))}
-            {categories.length === 0 && <p>Belum ada kategori.</p>}
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark">D</div>
+          <div>
+            <h2>DoksliVirall</h2>
+            <small>ADMIN PANEL</small>
           </div>
-        </section>
+          <button
+            className="sidebar-close"
+            aria-label="Tutup menu"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={19} />
+          </button>
+        </div>
 
-        <h2>Daftar konten</h2>
-        <div className="items">
-          {rows.map(r => {
-            const category = categories.find(c => c.id === r.category_id);
+        <p className="nav-caption">MENU UTAMA</p>
+        <nav className="side-nav">
+          {navItems.map(item => {
+            const Icon = item.icon;
             return (
-              <article key={r.id}>
-                <div className="item-info">
-                  <b>{r.title}</b>
-                  <small>
-                    {category?.name || 'Tanpa kategori'} · {r.click_count} klik · {r.is_published ? 'Dipublikasikan' : 'Draft'}
-                  </small>
-                  {r.thumbnail_url && (
-                    <small className="item-url">Foto: {r.thumbnail_url}</small>
-                  )}
-                </div>
-                <div className="actions">
-                  <button onClick={() => editLink(r)}>
-                    <Pencil size={15} /> Edit
-                  </button>
-                  <button onClick={() => publish(r.id, !r.is_published)}>
-                    {r.is_published ? 'Jadikan draft' : 'Publikasikan'}
-                  </button>
-                  <button className="delete" onClick={() => deleteLink(r)}>
-                    <Trash2 size={15} /> Hapus
-                  </button>
-                </div>
-              </article>
+              <button
+                key={item.id}
+                className={`nav-button ${page === item.id ? 'active' : ''}`}
+                onClick={() => navigate(item.id)}
+              >
+                <Icon size={18} />
+                <span>{item.label}</span>
+              </button>
             );
           })}
-          {rows.length === 0 && <p>Belum ada konten.</p>}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <a href="https://doksli-virall-xi.vercel.app" target="_blank" rel="noreferrer">
+            <Home size={17} /> Lihat Website <ExternalLink size={14} />
+          </a>
+          <button className="logout-button" onClick={() => supabase?.auth.signOut()}>
+            <LogOut size={17} /> Keluar
+          </button>
         </div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <button
+            className="mobile-menu"
+            aria-label="Buka menu"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu size={22} />
+          </button>
+          <div>
+            <span className="topbar-label">DOKSLIVIRALL / ADMIN</span>
+            <h2>{currentPage.label}</h2>
+          </div>
+          <div className="admin-status">
+            <span className="status-dot" /> Admin aktif
+          </div>
+        </header>
+
+        <section className="content">
+          {message && (
+            <div className="msg">
+              <span>{message}</span>
+              <button aria-label="Tutup pesan" onClick={() => setMessage('')}>
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          {page === 'dashboard' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">CONTROL CENTER</p>
+                  <h1>Dashboard</h1>
+                  <p>Ringkasan aktivitas website DoksliVirall.</p>
+                </div>
+                <button className="primary-button" onClick={() => navigate('konten')}>
+                  <Plus size={17} /> Tambah Konten
+                </button>
+              </div>
+
+              <div className="stats-grid">
+                <article className="stat-card">
+                  <span className="stat-icon"><FileText size={19} /></span>
+                  <p>Total Konten</p>
+                  <strong>{rows.length}</strong>
+                  <small>Semua konten tersimpan</small>
+                </article>
+                <article className="stat-card">
+                  <span className="stat-icon"><CheckCircle2 size={19} /></span>
+                  <p>Dipublikasikan</p>
+                  <strong>{publishedCount}</strong>
+                  <small>Konten tampil di publik</small>
+                </article>
+                <article className="stat-card">
+                  <span className="stat-icon"><Clock3 size={19} /></span>
+                  <p>Draft</p>
+                  <strong>{draftCount}</strong>
+                  <small>Belum dipublikasikan</small>
+                </article>
+                <article className="stat-card">
+                  <span className="stat-icon"><Tags size={19} /></span>
+                  <p>Kategori Aktif</p>
+                  <strong>{activeCategoryCount}</strong>
+                  <small>{categories.length} kategori terdaftar</small>
+                </article>
+              </div>
+
+              <section className="panel dashboard-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Konten Terbaru</h2>
+                    <p>Daftar konten yang terakhir ditambahkan.</p>
+                  </div>
+                  <button className="text-button" onClick={() => navigate('konten')}>
+                    Lihat semua
+                  </button>
+                </div>
+                <div className="recent-list">
+                  {rows.slice(0, 5).map(row => (
+                    <article key={row.id}>
+                      <div className="recent-icon"><FileText size={17} /></div>
+                      <div className="recent-info">
+                        <b>{row.title}</b>
+                        <small>{row.is_published ? 'Dipublikasikan' : 'Draft'}</small>
+                      </div>
+                      <span className={`publish-badge ${row.is_published ? 'published' : ''}`}>
+                        {row.is_published ? 'Published' : 'Draft'}
+                      </span>
+                    </article>
+                  ))}
+                  {rows.length === 0 && <p className="empty-state">Belum ada konten.</p>}
+                </div>
+              </section>
+
+              <section className="panel clicks-panel">
+                <div>
+                  <h2>Total Klik Konten</h2>
+                  <p>Akumulasi jumlah klik pada semua konten.</p>
+                </div>
+                <strong>{totalClicks.toLocaleString('id-ID')}</strong>
+              </section>
+            </>
+          )}
+
+          {page === 'konten' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">CONTENT MANAGEMENT</p>
+                  <h1>Kelola Konten</h1>
+                  <p>Tambah, edit, dan atur publikasi tautan.</p>
+                </div>
+              </div>
+
+              <form className="panel form-panel" onSubmit={saveLink}>
+                <div className="panel-heading">
+                  <div>
+                    <h2>{editingLink ? 'Edit Konten' : 'Tambah Konten Baru'}</h2>
+                    <p>{editingLink ? 'Perbarui informasi konten.' : 'Konten baru akan disimpan sebagai draft.'}</p>
+                  </div>
+                  {editingLink && <span className="editing-label">MODE EDIT</span>}
+                </div>
+
+                <label>Judul Konten</label>
+                <input placeholder="Masukkan judul konten" value={title}
+                  onChange={e => setTitle(e.target.value)} required />
+
+                <label>URL Tujuan</label>
+                <input type="url" placeholder="https://alamat-tautan.com"
+                  value={url} onChange={e => setUrl(e.target.value)} required />
+
+                <label>Deskripsi</label>
+                <textarea placeholder="Deskripsi konten (opsional)"
+                  value={description} onChange={e => setDescription(e.target.value)} />
+
+                <label>URL Thumbnail</label>
+                <input type="url" placeholder="https://alamat-gambar.com/foto.jpg"
+                  value={thumbnail} onChange={e => setThumbnail(e.target.value)} />
+
+                <label>Jumlah View Publik</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="Contoh: 1000"
+                  value={publicViewCount}
+                  onChange={e => setPublicViewCount(e.target.value)}
+                />
+
+                <label>Kategori</label>
+                <select value={categoryId} onChange={e => setCategoryId(e.target.value)}>
+                  <option value="">Tanpa kategori</option>
+                  {categories.filter(c => c.is_active).map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+
+                <div className="form-actions">
+                  <button className="primary-button">
+                    {editingLink ? 'Simpan Perubahan' : 'Simpan sebagai Draft'}
+                  </button>
+                  {editingLink && (
+                    <button type="button" className="secondary-button" onClick={clearLinkForm}>
+                      <X size={16} /> Batal Edit
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Daftar Konten</h2>
+                    <p>{rows.length} konten tersimpan.</p>
+                  </div>
+                </div>
+                <div className="content-list">
+                  {rows.map(row => {
+                    const category = categories.find(c => c.id === row.category_id);
+                    return (
+                      <article key={row.id} className="content-item">
+                        <div className="content-item-info">
+                          <b>{row.title}</b>
+                          <small>{category?.name || 'Tanpa kategori'}</small>
+                          <div className="content-view-stats">
+                            <span><Eye size={14} /> Internal: {row.internal_view_count.toLocaleString('id-ID')}</span>
+                            <span><Eye size={14} /> Publik: {row.public_view_count.toLocaleString('id-ID')}</span>
+                            <span>Klik: {row.click_count.toLocaleString('id-ID')}</span>
+                          </div>
+                          <span className={`publish-badge ${row.is_published ? 'published' : ''}`}>
+                            {row.is_published ? 'Dipublikasikan' : 'Draft'}
+                          </span>
+                        </div>
+                        <div className="actions">
+                          <button onClick={() => editLink(row)}><Pencil size={15} /> Edit</button>
+                          <button onClick={() => publish(row.id, !row.is_published)}>
+                            {row.is_published ? 'Jadikan Draft' : 'Publikasikan'}
+                          </button>
+                          <button className="delete" onClick={() => deleteLink(row)}>
+                            <Trash2 size={15} /> Hapus
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                  {rows.length === 0 && <p className="empty-state">Belum ada konten.</p>}
+                </div>
+              </section>
+            </>
+          )}
+
+          {page === 'kategori' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">CATEGORY MANAGEMENT</p>
+                  <h1>Manajemen Kategori</h1>
+                  <p>Atur kategori yang tersedia di website publik.</p>
+                </div>
+              </div>
+
+              <form className="panel form-panel" onSubmit={saveCategory}>
+                <div className="panel-heading">
+                  <div>
+                    <h2>{editingCategory ? 'Edit Kategori' : 'Tambah Kategori'}</h2>
+                    <p>Buat kategori untuk mengelompokkan konten.</p>
+                  </div>
+                </div>
+                <label>Nama Kategori</label>
+                <input placeholder="Contoh: COSPLAY" value={categoryName}
+                  onChange={e => setCategoryName(e.target.value)} required />
+                <label>Deskripsi</label>
+                <textarea placeholder="Deskripsi kategori (opsional)"
+                  value={categoryDescription}
+                  onChange={e => setCategoryDescription(e.target.value)} />
+                <div className="form-actions">
+                  <button className="primary-button">
+                    {editingCategory ? 'Simpan Perubahan' : 'Tambah Kategori'}
+                  </button>
+                  {editingCategory && (
+                    <button type="button" className="secondary-button" onClick={() => {
+                      setEditingCategory(null);
+                      setCategoryName('');
+                      setCategoryDescription('');
+                    }}>
+                      <X size={16} /> Batal Edit
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Daftar Kategori</h2>
+                    <p>{categories.length} kategori terdaftar.</p>
+                  </div>
+                </div>
+                <div className="content-list">
+                  {categories.map(category => (
+                    <article key={category.id} className="content-item">
+                      <div className="content-item-info">
+                        <b>{category.name}</b>
+                        <small>/{category.slug}</small>
+                        <span className={`publish-badge ${category.is_active ? 'published' : ''}`}>
+                          {category.is_active ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </div>
+                      <div className="actions">
+                        <button onClick={() => editCategory(category)}>
+                          <Pencil size={15} /> Edit
+                        </button>
+                        <button onClick={() => toggleCategory(category)}>
+                          {category.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                        <button className="delete" onClick={() => deleteCategory(category)}>
+                          <Trash2 size={15} /> Hapus
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                  {categories.length === 0 && <p className="empty-state">Belum ada kategori.</p>}
+                </div>
+              </section>
+            </>
+          )}
+
+          {page === 'foto-url' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">IMAGE HOSTING</p>
+                  <h1>Foto to URL</h1>
+                  <p>Unggah foto dan dapatkan URL publik untuk thumbnail.</p>
+                </div>
+              </div>
+
+              <section className="panel photo-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2><Image size={19} /> Upload Gambar</h2>
+                    <p>Format JPG, PNG, atau WebP. Maksimal 5 MB.</p>
+                  </div>
+                </div>
+
+                <label className="file-picker">
+                  <Upload size={18} /> Pilih Foto dari Galeri
+                  <input type="file" accept="image/jpeg,image/png,image/webp"
+                    onChange={e => chooseImage(e.target.files?.[0])} />
+                </label>
+
+                {previewUrl && (
+                  <div className="photo-preview">
+                    <img src={previewUrl} alt="Preview foto yang akan diunggah" />
+                    <small>{imageFile?.name}</small>
+                  </div>
+                )}
+
+                <button className="primary-button upload-button" type="button"
+                  onClick={uploadImage} disabled={!imageFile || uploading}>
+                  <Upload size={16} />
+                  {uploading ? 'Mengunggah...' : 'Upload dan Buat URL'}
+                </button>
+
+                {uploadedImageUrl && (
+                  <div className="url-result">
+                    <label>URL Foto Publik</label>
+                    <input readOnly value={uploadedImageUrl} />
+                    <button className="secondary-button" type="button" onClick={copyImageUrl}>
+                      <Copy size={15} /> Salin URL
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <section className="panel tip-panel">
+                <h2>Petunjuk</h2>
+                <p>Setelah URL berhasil dibuat, salin URL tersebut dan tempelkan pada kolom URL Thumbnail saat menambahkan konten.</p>
+              </section>
+            </>
+          )}
+
+          <footer className="admin-footer">
+            DoksliVirall Admin <span>·</span> Control Center
+          </footer>
+        </section>
       </section>
     </main>
   );

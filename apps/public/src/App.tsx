@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search, Orbit, Menu, X, ChevronRight,
+  Search, Orbit, Menu, X, ChevronRight, Eye,
   ExternalLink, ArrowLeft, Home, Grid3X3
 } from 'lucide-react';
 import { supabase } from './supabase';
@@ -11,7 +11,7 @@ type LinkItem = {
   description: string | null;
   thumbnail_url: string | null;
   target_url: string;
-  click_count: number;
+  public_view_count: number;
   category_id: string | null;
 };
 
@@ -82,7 +82,7 @@ export default function App() {
 
       const [linksResult, categoriesResult] = await Promise.all([
         supabase.from('links')
-          .select('id,title,description,thumbnail_url,target_url,click_count,category_id')
+          .select('id,title,description,thumbnail_url,target_url,public_view_count,category_id')
           .eq('is_published', true)
           .order('created_at', { ascending: false }),
         supabase.from('categories')
@@ -117,6 +117,28 @@ export default function App() {
   );
 
   const currentItem = items.find(item => item.id === route.slug);
+
+  const viewedItemRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (route.page !== 'detail') {
+      viewedItemRef.current = null;
+      return;
+    }
+
+    if (!supabase || !currentItem || viewedItemRef.current === currentItem.id) {
+      return;
+    }
+
+    viewedItemRef.current = currentItem.id;
+
+    void supabase.rpc('increment_link_internal_view', {
+      p_link_id: currentItem.id
+    }).then(({ error }) => {
+      if (error) console.error('Gagal mencatat view:', error.message);
+    });
+  }, [route.page, currentItem?.id]);
+
 
   const searchResults = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -371,6 +393,10 @@ export default function App() {
                 <span className="eyebrow">DETAIL KONTEN</span>
                 <h1>{currentItem.title}</h1>
                 <p>{currentItem.description || 'Tidak ada deskripsi untuk konten ini.'}</p>
+                <div className="detail-views">
+                  <Eye size={16} />
+                  <span>{Number(currentItem.public_view_count || 0).toLocaleString('id-ID')} kali dilihat</span>
+                </div>
                 <button className="watch-button detail-button" onClick={() => openLink(currentItem)}>
                   Buka konten <ExternalLink size={16} />
                 </button>
