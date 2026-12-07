@@ -174,6 +174,10 @@ export default function App() {
         <div className="card-body">
           <h3>{item.title}</h3>
           <p>{item.description || 'Buka konten untuk melihat selengkapnya.'}</p>
+          <div className="card-views">
+            <Eye size={14} />
+            <span>{Number(item.public_view_count || 0).toLocaleString('id-ID')} kali dilihat</span>
+          </div>
           <button
             className="watch-button"
             onClick={() => navigate(`/konten/${item.id}`)}

@@ -1031,3 +1031,12 @@ footer span:first-child {
   color: var(--text-secondary, #929BA6);
   font-size: 13px;
 }
+
+.card-views {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 14px;
+  color: var(--text-secondary, #929BA6);
+  font-size: 12px;
+}
