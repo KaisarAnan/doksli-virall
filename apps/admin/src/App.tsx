@@ -386,33 +386,70 @@ export default function App() {
     if (!supabase || !imageFile) return;
 
     setUploading(true);
-    setMessage('Sedang mengunggah foto...');
+    setMessage('Sedang memproses foto 1:1...');
 
-    const extension = imageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const path = Date.now() + '-' +
-      Math.random().toString(36).slice(2) + '.' + extension;
+    try {
+      const bitmap = await createImageBitmap(imageFile);
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 800;
 
-    const { error } = await supabase.storage
-      .from('doksli-images')
-      .upload(path, imageFile, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: imageFile.type
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Gagal memproses foto.');
+
+      ctx.fillStyle = '#181C23';
+      ctx.fillRect(0, 0, 800, 800);
+
+      const coverScale = Math.max(800 / bitmap.width, 800 / bitmap.height) * 1.15;
+      const bgWidth = bitmap.width * coverScale;
+      const bgHeight = bitmap.height * coverScale;
+
+      ctx.save();
+      ctx.filter = 'blur(28px)';
+      ctx.drawImage(bitmap, (800 - bgWidth) / 2, (800 - bgHeight) / 2, bgWidth, bgHeight);
+      ctx.restore();
+
+      const fitScale = Math.min(800 / bitmap.width, 800 / bitmap.height);
+      const width = bitmap.width * fitScale;
+      const height = bitmap.height * fitScale;
+
+      ctx.drawImage(bitmap, (800 - width) / 2, (800 - height) / 2, width, height);
+      bitmap.close();
+
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(result => result ? resolve(result) : reject(new Error('Gagal membuat foto.')), 'image/jpeg', 0.92);
       });
 
-    if (error) {
-      setMessage('Upload gagal: ' + error.message);
-      setUploading(false);
-      return;
+      const processedFile = new File([blob as Blob], 'thumbnail-' + Date.now() + '.jpg', {
+        type: 'image/jpeg'
+      });
+
+      const path = Date.now() + '-' + Math.random().toString(36).slice(2) + '.jpg';
+
+      const { error } = await supabase.storage
+        .from('doksli-images')
+        .upload(path, processedFile, {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: 'image/jpeg'
+        });
+
+      if (error) throw error;
+
+      const { data } = supabase.storage
+        .from('doksli-images')
+        .getPublicUrl(path);
+
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setImageFile(processedFile);
+      setPreviewUrl(URL.createObjectURL(processedFile));
+      setUploadedImageUrl(data.publicUrl);
+      setThumbnail(data.publicUrl);
+      setMessage('Foto berhasil diunggah dalam format 1:1 tanpa terpotong.');
+    } catch (error) {
+      setMessage('Upload gagal: ' + (error instanceof Error ? error.message : 'Terjadi kesalahan.'));
     }
 
-    const { data } = supabase.storage
-      .from('doksli-images')
-      .getPublicUrl(path);
-
-    setUploadedImageUrl(data.publicUrl);
-    setThumbnail(data.publicUrl);
-    setMessage('Foto berhasil diunggah. URL juga dimasukkan ke kolom thumbnail.');
     setUploading(false);
   }
 
