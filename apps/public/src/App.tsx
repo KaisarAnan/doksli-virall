@@ -378,7 +378,11 @@ export default function App() {
               <p className="notice">{loading ? 'Memuat detail konten...' : 'Konten tidak ditemukan atau belum dipublikasikan.'}</p>
             ) : (
               <article className="detail-card">
-                {currentItem.thumbnail_url && <img className="detail-image" src={currentItem.thumbnail_url} alt={currentItem.title} />}
+                {currentItem.thumbnail_url && (
+                  <div className="detail-image-wrap">
+                    <img className="detail-image" src={currentItem.thumbnail_url} alt={currentItem.title} />
+                  </div>
+                )}
                 <span className="eyebrow">DETALYE NG NILALAMAN</span>
                 <h1>{currentItem.title}</h1>
                 <p>{currentItem.description || 'Walang paglalarawan para sa nilalamang ito.'}</p>
