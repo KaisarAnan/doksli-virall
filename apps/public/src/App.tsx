@@ -252,9 +252,9 @@ export default function App() {
               <h3>Tuklasin</h3>
               <button className="menu-close" onClick={() => setMenuOpen(false)}><X size={18} /></button>
             </div>
-            <button className="category-option" onClick={() => go('/')}>Beranda <ChevronRight size={16} /></button>
-            <button className="category-option" onClick={() => go('/search')}>Cari <ChevronRight size={16} /></button>
-            <button className="category-option" onClick={() => go('/kategori')}>Semua kategori <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/')}>Tahanan <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/search')}>Maghanap <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/kategori')}>Lahat ng Kategorya <ChevronRight size={16} /></button>
             {categories.map(category => (
               <button className="category-option" key={category.id} onClick={() => go(`/kategori/${category.slug}`)}>
                 {category.name}<ChevronRight size={16} />
@@ -277,7 +277,7 @@ export default function App() {
                   <Search size={19} />
                   <input value={query} onChange={event => setQuery(event.target.value)}
                     placeholder="Maghanap ng nilalaman..." aria-label="Maghanap ng nilalaman" />
-                  <button type="submit" aria-label="Cari"><ChevronRight size={19} /></button>
+                  <button type="submit" aria-label="Maghanap"><ChevronRight size={19} /></button>
                 </form>
                 {query.trim() && (
                   <div className="home-search-results">
@@ -350,7 +350,7 @@ export default function App() {
 
         {route.page === 'category' && (
           <section className="page-section">
-            <button className="back-button" onClick={() => go('/kategori')}><ArrowLeft size={16} /> Semua kategori</button>
+            <button className="back-button" onClick={() => go('/kategori')}><ArrowLeft size={16} /> Lahat ng Kategorya</button>
             <PageTitle eyebrow="KATEGORI" title={currentCategory?.name || 'Hindi makita ang kategorya'} description="Mga nilalaman sa kategoryang ito." />
             {!currentCategory ? (
               <div className="category-empty">
