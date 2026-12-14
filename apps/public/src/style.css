@@ -1482,3 +1482,14 @@ footer span:first-child {
   background: var(--panel) !important;
   color: var(--blue-light);
 }
+
+/* ===== VIRALTAMBAYAN PORTRAIT THUMBNAIL 2:3 ===== */
+.card-image {
+  aspect-ratio: 2 / 3 !important;
+}
+
+.card-image img,
+.card-image .thumb-placeholder {
+  object-fit: cover !important;
+}
+/* ===== END PORTRAIT THUMBNAIL ===== */
