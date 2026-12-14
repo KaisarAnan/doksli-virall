@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search, Orbit, Menu, X, ChevronRight, Eye,
-  ExternalLink, ArrowLeft, Home, Grid3X3
+  Search, Radio, Menu, X, ChevronRight, Eye,
+  ExternalLink, ArrowLeft, Home, Grid3X3, Volume2, VolumeX
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -34,12 +34,8 @@ function getRoute(): Route {
   if (path === '/') return { path, page: 'home' };
   if (path === '/search') return { path, page: 'search' };
   if (path === '/kategori') return { path, page: 'categories' };
-  if (parts[0] === 'kategori' && parts[1]) {
-    return { path, page: 'category', slug: parts[1] };
-  }
-  if (parts[0] === 'konten' && parts[1]) {
-    return { path, page: 'detail', slug: parts[1] };
-  }
+  if (parts[0] === 'kategori' && parts[1]) return { path, page: 'category', slug: parts[1] };
+  if (parts[0] === 'konten' && parts[1]) return { path, page: 'detail', slug: parts[1] };
   return { path, page: 'notfound' };
 }
 
@@ -51,14 +47,42 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [soundOn, setSoundOn] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
 
   function navigate(path: string) {
-    if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
-    }
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
     setRoute(getRoute());
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function playSound() {
+    if (!soundOn) return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const ctx = audioRef.current || new AudioContextClass();
+      audioRef.current = ctx;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(620, ctx.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.07);
+      gain.gain.setValueAtTime(0.045, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.12);
+    } catch {
+      // Audio is optional.
+    }
+  }
+
+  function go(path: string) {
+    playSound();
+    navigate(path);
   }
 
   useEffect(() => {
@@ -72,10 +96,9 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-
     async function loadData() {
       if (!supabase) {
-        setError('Konfigurasi Supabase belum diisi.');
+        setError('Hindi pa nakaayos ang koneksyon sa Supabase.');
         setLoading(false);
         return;
       }
@@ -92,32 +115,20 @@ export default function App() {
       ]);
 
       if (!active) return;
+      if (linksResult.error) setError(linksResult.error.message);
+      else setItems((linksResult.data || []) as LinkItem[]);
 
-      if (linksResult.error) {
-        setError(linksResult.error.message);
-      } else {
-        setItems((linksResult.data || []) as LinkItem[]);
-      }
-
-      if (categoriesResult.error) {
-        console.error(categoriesResult.error.message);
-      } else {
-        setCategories((categoriesResult.data || []) as Category[]);
-      }
+      if (categoriesResult.error) console.error(categoriesResult.error.message);
+      else setCategories((categoriesResult.data || []) as Category[]);
 
       setLoading(false);
     }
-
     loadData();
     return () => { active = false; };
   }, []);
 
-  const currentCategory = categories.find(
-    category => category.slug === route.slug
-  );
-
+  const currentCategory = categories.find(category => category.slug === route.slug);
   const currentItem = items.find(item => item.id === route.slug);
-
   const viewedItemRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -125,20 +136,14 @@ export default function App() {
       viewedItemRef.current = null;
       return;
     }
-
-    if (!supabase || !currentItem || viewedItemRef.current === currentItem.id) {
-      return;
-    }
-
+    if (!supabase || !currentItem || viewedItemRef.current === currentItem.id) return;
     viewedItemRef.current = currentItem.id;
-
     void supabase.rpc('increment_link_internal_view', {
       p_link_id: currentItem.id
     }).then(({ error }) => {
-      if (error) console.error('Gagal mencatat view:', error.message);
+      if (error) console.error('Hindi naitala ang view:', error.message);
     });
   }, [route.page, currentItem?.id]);
-
 
   const searchResults = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -157,32 +162,43 @@ export default function App() {
     }
   }
 
+  function Skeletons() {
+    return (
+      <div className="cards">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div className="skeleton-card" key={i}>
+            <div className="skeleton skeleton-image" />
+            <div className="skeleton-konten">
+              <div className="skeleton skeleton-line" />
+              <div className="skeleton skeleton-line short" />
+              <div className="skeleton skeleton-button" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   function Card({ item }: { item: LinkItem }) {
     return (
       <article className="card">
-        <button
-          className="card-image"
-          onClick={() => navigate(`/konten/${item.id}`)}
-          aria-label={`Lihat ${item.title}`}
-        >
+        <button className="card-image" onClick={() => go(`/konten/${item.id}`)} aria-label={`Tingnan ang ${item.title}`}>
           {item.thumbnail_url ? (
             <img src={item.thumbnail_url} alt={item.title} loading="lazy" />
           ) : (
-            <div className="thumb-placeholder"><Orbit size={28} /></div>
+            <div className="thumb-placeholder"><Radio size={28} /></div>
           )}
+          <span className="image-label">TINGNAN ANG KUWENTO <ChevronRight size={13} /></span>
         </button>
         <div className="card-body">
           <h3>{item.title}</h3>
-          <p>{item.description || 'Buka konten untuk melihat selengkapnya.'}</p>
+          <p>{item.description || 'Buksan ang post para makita ang buong detalye.'}</p>
           <div className="card-views">
             <Eye size={14} />
-            <span>{Number(item.public_view_count || 0).toLocaleString('id-ID')} kali dilihat</span>
+            <span>{Number(item.public_view_count || 0).toLocaleString('en-PH')} pagtingin</span>
           </div>
-          <button
-            className="watch-button"
-            onClick={() => navigate(`/konten/${item.id}`)}
-          >
-            Lihat detail <ChevronRight size={15} />
+          <button className="watch-button" onClick={() => go(`/konten/${item.id}`)}>
+            Basahin pa <ChevronRight size={15} />
           </button>
         </div>
       </article>
@@ -190,15 +206,10 @@ export default function App() {
   }
 
   function Cards({ data }: { data: LinkItem[] }) {
-    if (loading) {
-      return <p className="notice">Memuat konten...</p>;
-    }
+    if (loading) return <Skeletons />;
     if (error) return <p className="notice">{error}</p>;
     if (!data.length) return <p className="notice">Belum ada konten di halaman ini.</p>;
-
-    return <div className="cards">{data.map(item => (
-      <Card key={item.id} item={item} />
-    ))}</div>;
+    return <div className="cards">{data.map(item => <Card key={item.id} item={item} />)}</div>;
   }
 
   function PageTitle({ eyebrow, title, description }: {
@@ -216,15 +227,18 @@ export default function App() {
   return (
     <main className="shell">
       <nav className="nav">
-        <button className="brand" onClick={() => navigate('/')}>
-          <span className="brand-icon"><Orbit size={21} /></span>
-          <span>Doksli<span className="brand-accent">Virall</span></span>
+        <button className="brand" onClick={() => go('/')}>
+          <span className="brand-icon"><Radio size={22} /></span>
+          <span>Viral<span className="brand-accent">Tambayan</span></span>
         </button>
 
         <div className="nav-actions">
-          <button className="nav-link" onClick={() => navigate('/')}>Home</button>
-          <button className="nav-link" onClick={() => navigate('/search')}>Search</button>
-          <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)}>
+          <button className="nav-link" onClick={() => go('/')}>Tahanan</button>
+          <button className="nav-link" onClick={() => go('/search')}>Maghanap</button>
+          <button className="sound-button" onClick={() => setSoundOn(!soundOn)} aria-label="Aktifkan atau matikan suara">
+            {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+          <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Buka menu">
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
@@ -235,15 +249,14 @@ export default function App() {
           <button className="menu-backdrop" onClick={() => setMenuOpen(false)} aria-label="Tutup menu" />
           <aside className="category-menu">
             <div className="menu-heading">
-              <h3>Navigasi</h3>
+              <h3>Tuklasin</h3>
               <button className="menu-close" onClick={() => setMenuOpen(false)}><X size={18} /></button>
             </div>
-            <button className="category-option" onClick={() => navigate('/')}>Home <ChevronRight size={16} /></button>
-            <button className="category-option" onClick={() => navigate('/search')}>Search <ChevronRight size={16} /></button>
-            <button className="category-option" onClick={() => navigate('/kategori')}>Semua kategori <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/')}>Beranda <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/search')}>Cari <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/kategori')}>Semua kategori <ChevronRight size={16} /></button>
             {categories.map(category => (
-              <button className="category-option" key={category.id}
-                onClick={() => navigate(`/kategori/${category.slug}`)}>
+              <button className="category-option" key={category.id} onClick={() => go(`/kategori/${category.slug}`)}>
                 {category.name}<ChevronRight size={16} />
               </button>
             ))}
@@ -255,60 +268,48 @@ export default function App() {
         {route.page === 'home' && (
           <>
             <section className="hero">
-              <div className="hero-glow" />
-              <span className="eyebrow">DOKSLIVIRALL</span>
-              <h1>Temukan doksli<br /><span>favorit mu</span></h1>
-              <p className="sub">Jelajahi kumpulan konten pilihan</p>
-              <form className="search-entry" onSubmit={event => { event.preventDefault(); navigate('/search'); }}>
-                <Search size={19} />
-                <input
-                  value={query}
-                  onChange={event => setQuery(event.target.value)}
-                  placeholder="Ketik untuk mencari konten..."
-                  aria-label="Cari konten"
-                />
-              </form>
-
-              {query.trim() && (
-                <div className="home-search-results">
-                  {searchResults.length ? (
-                    searchResults.slice(0, 6).map(item => (
-                      <button
-                        key={item.id}
-                        className="home-search-result"
-                        onClick={() => navigate(`/konten/${item.id}`)}
-                      >
-                        <Search size={16} />
-                        <span>{item.title}</span>
-                        <ChevronRight size={16} />
+              <div className="hero-decoration">VT.</div>
+              <div className="hero-copy">
+                <span className="eyebrow">ANG IYONG ARAW-ARAW NA VIRAL NA BALITA</span>
+                <h1>Ano ang pinag-uusapan<br />sa <em>tambayan?</em></h1>
+                <p className="sub">Mga kuwento, uso, at nilalamang pinag-uusapan ngayon.</p>
+                <form className="search-entry" onSubmit={event => { event.preventDefault(); go('/search'); }}>
+                  <Search size={19} />
+                  <input value={query} onChange={event => setQuery(event.target.value)}
+                    placeholder="Maghanap ng nilalaman..." aria-label="Maghanap ng nilalaman" />
+                  <button type="submit" aria-label="Cari"><ChevronRight size={19} /></button>
+                </form>
+                {query.trim() && (
+                  <div className="home-search-results">
+                    {searchResults.length ? searchResults.slice(0, 6).map(item => (
+                      <button key={item.id} className="home-search-result" onClick={() => go(`/konten/${item.id}`)}>
+                        <Search size={16} /><span>{item.title}</span><ChevronRight size={16} />
                       </button>
-                    ))
-                  ) : (
-                    <p className="home-search-empty">Konten tidak ditemukan.</p>
-                  )}
-                </div>
-              )}
+                    )) : <p className="home-search-empty">Tidak ada konten ditemukan.</p>}
+                  </div>
+                )}
+              </div>
+              <div className="hero-stamp"><Radio size={17} /> ANG IYONG ONLINE NA TAMBAYAN</div>
             </section>
 
             <section className="collection">
               <div className="section-head">
-                <div><span className="eyebrow">EXPLORE</span><h2>Kategori</h2></div>
-                <button className="text-link" onClick={() => navigate('/kategori')}>Lihat semua <ChevronRight size={15} /></button>
+                <div><span className="eyebrow">HANAPIN ANG GUSTO MO</span><h2>Mga Kategorya<span className="red-dot">.</span></h2></div>
+                <button className="text-link" onClick={() => go('/kategori')}>Tingnan lahat <ChevronRight size={15} /></button>
               </div>
               <div className="category-chips">
                 {categories.map(category => (
-                  <button key={category.id} className="category-chip"
-                    onClick={() => navigate(`/kategori/${category.slug}`)}>
-                    {category.name}
+                  <button key={category.id} className="category-chip" onClick={() => go(`/kategori/${category.slug}`)}>
+                    {category.name}<span>↗</span>
                   </button>
                 ))}
-                {!categories.length && <span className="muted">Belum ada kategori.</span>}
+                {!categories.length && <span className="muted">Wala pang kategorya.</span>}
               </div>
             </section>
 
             <section className="collection">
               <div className="section-head">
-                <div><span className="eyebrow">LATEST</span><h2>Konten terbaru</h2></div>
+                <div><span className="eyebrow">MGA BAGONG NILALAMAN</span><h2>Bago<span className="red-dot">.</span></h2></div>
                 <span className="count">{items.length} konten</span>
               </div>
               <Cards data={items.slice(0, 8)} />
@@ -318,36 +319,30 @@ export default function App() {
 
         {route.page === 'search' && (
           <section className="page-section">
-            <PageTitle eyebrow="SEARCH" title="Cari konten" description="Masukkan judul konten yang ingin kamu cari." />
+            <PageTitle eyebrow="CARI KONTEN" title="Ano ang gusto mong hanapin?" description="Ilagay ang pamagat ng nilalamang gusto mong makita." />
             <label className="search search-page">
               <Search size={18} />
-              <input value={query} onChange={event => setQuery(event.target.value)}
-                placeholder="Ketik judul konten..." autoFocus />
+              <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Isulat ang pamagat ng nilalaman..." autoFocus />
               {query && <button className="clear-search" onClick={() => setQuery('')}>×</button>}
             </label>
-            <div className="section-head">
-              <h2>Hasil pencarian</h2>
-              <span className="count">{searchResults.length} konten</span>
-            </div>
-            {!query.trim() ? <p className="notice">Ketik judul untuk mulai mencari.</p> : <Cards data={searchResults} />}
+            <div className="section-head"><h2>Mga Resulta ng Paghahanap</h2><span className="count">{searchResults.length} konten</span></div>
+            {!query.trim() ? <p className="notice">Mag-type para magsimulang maghanap.</p> : <Cards data={searchResults} />}
           </section>
         )}
 
         {route.page === 'categories' && (
           <section className="page-section">
-            <PageTitle eyebrow="BROWSE" title="Semua kategori" description="Pilih kategori untuk melihat kontennya." />
+            <PageTitle eyebrow="JELAJAHI" title="Lahat ng Kategorya" description="Pumili ng kategorya para makita ang mga nilalaman." />
             <div className="category-list">
               {categories.map(category => (
-                <button key={category.id} className="category-row"
-                  onClick={() => navigate(`/kategori/${category.slug}`)}>
-                  <span><Grid3X3 size={17} /> {category.name}</span>
-                  <ChevronRight size={18} />
+                <button key={category.id} className="category-row" onClick={() => go(`/kategori/${category.slug}`)}>
+                  <span><Grid3X3 size={17} /> {category.name}</span><ChevronRight size={18} />
                 </button>
               ))}
               {!categories.length && <div className="category-empty">
                 <div className="category-empty-icon"><Grid3X3 size={27} /></div>
-                <h3>Belum ada kategori</h3>
-                <p>Kategori pilihan akan muncul di sini setelah ditambahkan melalui Admin.</p>
+                <h3>Wala pang kategorya</h3>
+                <p>Kategori akan muncul di sini setelah ditambahkan melalui Admin.</p>
               </div>}
             </div>
           </section>
@@ -355,54 +350,41 @@ export default function App() {
 
         {route.page === 'category' && (
           <section className="page-section">
-            <button className="back-button" onClick={() => navigate('/kategori')}><ArrowLeft size={16} /> Semua kategori</button>
-            <PageTitle eyebrow="CATEGORY" title={currentCategory?.name || 'Kategori tidak ditemukan'} description="Konten dalam kategori ini." />
+            <button className="back-button" onClick={() => go('/kategori')}><ArrowLeft size={16} /> Semua kategori</button>
+            <PageTitle eyebrow="KATEGORI" title={currentCategory?.name || 'Hindi makita ang kategorya'} description="Mga nilalaman sa kategoryang ito." />
             {!currentCategory ? (
               <div className="category-empty">
-                <div className="category-empty-icon">
-                  <Grid3X3 size={27} />
-                </div>
-                <h3>Kategori tidak ditemukan</h3>
-                <p>Kategori ini mungkin sudah tidak aktif atau alamatnya salah.</p>
-                <button className="watch-button" onClick={() => navigate('/kategori')}>
-                  Lihat semua kategori <ChevronRight size={16} />
-                </button>
+                <div className="category-empty-icon"><Grid3X3 size={27} /></div>
+                <h3>Hindi makita ang kategorya</h3>
+                <p>Kategori mungkin sudah tidak aktif atau alamatnya salah.</p>
+                <button className="watch-button" onClick={() => go('/kategori')}>Tingnan lahat <ChevronRight size={16} /></button>
               </div>
-            ) : loading ? (
-              <p className="notice">Memuat konten...</p>
-            ) : categoryItems.length === 0 ? (
+            ) : loading ? <Skeletons /> : categoryItems.length === 0 ? (
               <div className="category-empty">
-                <div className="category-empty-icon">
-                  <Orbit size={27} />
-                </div>
+                <div className="category-empty-icon"><Radio size={27} /></div>
                 <h3>Belum ada konten</h3>
-                <p>Konten untuk kategori ini akan muncul setelah ditambahkan melalui Admin.</p>
+                <p>Konten akan muncul di sini setelah ditambahkan melalui Admin.</p>
               </div>
-            ) : (
-              <Cards data={categoryItems} />
-            )}
+            ) : <Cards data={categoryItems} />}
           </section>
         )}
 
         {route.page === 'detail' && (
           <section className="page-section">
-            <button className="back-button" onClick={() => window.history.length > 1 ? window.history.back() : navigate('/')}>
+            <button className="back-button" onClick={() => window.history.length > 1 ? window.history.back() : go('/')}>
               <ArrowLeft size={16} /> Kembali
             </button>
             {!currentItem ? (
-              <p className="notice">{loading ? 'Memuat detail konten...' : 'Konten tidak ditemukan atau tidak dipublikasikan.'}</p>
+              <p className="notice">{loading ? 'Memuat detail konten...' : 'Konten tidak ditemukan atau belum dipublikasikan.'}</p>
             ) : (
               <article className="detail-card">
                 {currentItem.thumbnail_url && <img className="detail-image" src={currentItem.thumbnail_url} alt={currentItem.title} />}
-                <span className="eyebrow">DETAIL KONTEN</span>
+                <span className="eyebrow">DETALYE NG NILALAMAN</span>
                 <h1>{currentItem.title}</h1>
-                <p>{currentItem.description || 'Tidak ada deskripsi untuk konten ini.'}</p>
-                <div className="detail-views">
-                  <Eye size={16} />
-                  <span>{Number(currentItem.public_view_count || 0).toLocaleString('id-ID')} kali dilihat</span>
-                </div>
+                <p>{currentItem.description || 'Walang paglalarawan para sa nilalamang ito.'}</p>
+                <div className="detail-views"><Eye size={16} /><span>{Number(currentItem.public_view_count || 0).toLocaleString('en-PH')} pagtingin</span></div>
                 <button className="watch-button detail-button" onClick={() => openLink(currentItem)}>
-                  Buka konten <ExternalLink size={16} />
+                  Buksan ang nilalaman <ExternalLink size={16} />
                 </button>
               </article>
             )}
@@ -411,15 +393,15 @@ export default function App() {
 
         {route.page === 'notfound' && (
           <section className="page-section">
-            <PageTitle eyebrow="404" title="Halaman tidak ditemukan" />
-            <button className="watch-button" onClick={() => navigate('/')}>Kembali ke Home <Home size={16} /></button>
+            <PageTitle eyebrow="404" title="Walang ganitong pahina" />
+            <button className="watch-button" onClick={() => go('/')}>Bumalik sa Tahanan <Home size={16} /></button>
           </section>
         )}
       </div>
 
       <footer>
-        <span>DoksliVirall</span>
-        <span>© {new Date().getFullYear()} · Digital Link Gallery</span>
+        <span className="footer-brand">ViralTambayan<span className="red-dot">.</span></span>
+        <span>© {new Date().getFullYear()} · Ang iyong online na tambayan.</span>
       </footer>
     </main>
   );

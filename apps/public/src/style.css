@@ -1,7 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   color: #E0E3E7;
   background: #101216;
   color-scheme: dark;
@@ -1039,4 +1039,446 @@ footer span:first-child {
   margin: 10px 0 14px;
   color: var(--text-secondary, #929BA6);
   font-size: 12px;
+}
+
+/* ===== VIRALTAMBAYAN MOTION ENHANCEMENTS ===== */
+
+/* Animated brand logo */
+.brand-icon {
+  position: relative;
+  overflow: hidden;
+  transition: transform .3s ease, border-color .3s ease,
+    box-shadow .3s ease;
+  animation: brand-breathe 3.5s ease-in-out infinite;
+}
+
+.brand-icon svg {
+  transition: transform .35s ease;
+}
+
+.brand:hover .brand-icon {
+  transform: translateY(-2px) rotate(-5deg);
+  border-color: var(--blue-light);
+  box-shadow: 0 0 20px #7894A822;
+}
+
+.brand:hover .brand-icon svg {
+  transform: rotate(12deg) scale(1.08);
+}
+
+@keyframes brand-breathe {
+  0%, 100% { box-shadow: 0 0 0 #7894A800; }
+  50% { box-shadow: 0 0 17px #7894A81c; }
+}
+
+/* Sound control */
+.sound-button {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color .2s ease, background .2s ease,
+    border-color .2s ease, transform .2s ease;
+}
+
+.sound-button:hover {
+  color: var(--blue-light);
+  background: var(--panel);
+  border-color: var(--blue-light);
+  transform: translateY(-2px);
+}
+
+.sound-button:active {
+  transform: scale(.94);
+}
+
+/* Skeleton loading */
+.skeleton-card {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #252D38;
+  border-radius: 7px;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #7894A81c,
+    transparent
+  );
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+.skeleton-image {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+}
+
+.skeleton-content {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+}
+
+.skeleton-line {
+  width: 90%;
+  height: 12px;
+}
+
+.skeleton-line.short {
+  width: 60%;
+}
+
+.skeleton-button {
+  width: 100%;
+  height: 36px;
+  margin-top: 5px;
+}
+
+/* Hero decoration */
+.hero-decoration {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  z-index: -1;
+  transform: translateX(-50%);
+  color: #7894A808;
+  font: 700 clamp(100px, 24vw, 190px)/1 'Space Grotesk', sans-serif;
+  letter-spacing: -12px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 25px;
+  padding: 9px 14px;
+  color: var(--muted);
+  background: #181C2380;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+  animation: stamp-float 4s ease-in-out infinite;
+}
+
+.hero-stamp svg {
+  color: var(--blue-light);
+}
+
+@keyframes stamp-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* Micro interactions */
+.category-chip,
+.category-row,
+.card,
+.watch-button,
+.back-button,
+.home-search-result,
+.menu-button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.category-row,
+.category-chip,
+.home-search-result,
+.back-button {
+  transition: transform .22s ease, background .22s ease,
+    border-color .22s ease, color .22s ease;
+}
+
+.card-image img {
+  transition: transform .45s cubic-bezier(.2,.8,.2,1);
+}
+
+.watch-button svg,
+.text-link svg,
+.nav-link,
+.category-option svg {
+  transition: transform .2s ease;
+}
+
+.watch-button:hover svg,
+.text-link:hover svg {
+  transform: translateX(3px);
+}
+
+.category-option:hover svg {
+  transform: translateX(3px);
+}
+
+/* Better mobile touch targets */
+@media (max-width: 600px) {
+  .sound-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .hero-decoration {
+    top: 28px;
+    letter-spacing: -7px;
+  }
+
+  .hero-stamp {
+    font-size: 9px;
+  }
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .brand-icon,
+  .hero-stamp,
+  .skeleton::after {
+    animation: none !important;
+  }
+
+  .brand-icon,
+  .brand-icon svg,
+  .sound-button,
+  .card-image img {
+    transition: none !important;
+  }
+}
+
+/* ===== END VIRALTAMBAYAN ENHANCEMENTS ===== */
+
+/* ===== MOBILE LAYOUT REFINEMENT ===== */
+@media (max-width: 600px) {
+
+  /* Header: dua baris agar tidak berhimpitan */
+  .nav {
+    height: auto;
+    min-height: 70px;
+    padding: 12px 0;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .brand {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 19px;
+  }
+
+  .nav-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  .nav-link {
+    font-size: 13px;
+  }
+
+  /* Hero lebih proporsional */
+  .hero {
+    padding: 48px 0 38px;
+  }
+
+  .hero h1 {
+    max-width: 100%;
+    margin: 16px auto;
+    font-size: clamp(32px, 9vw, 42px);
+    line-height: 1.14;
+    letter-spacing: -1.3px;
+    overflow-wrap: break-word;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.8px;
+    line-height: 1.6;
+  }
+
+  .sub {
+    max-width: 340px;
+    margin: 0 auto;
+    font-size: 13px;
+    line-height: 1.75;
+  }
+
+  /* Search lebih nyaman disentuh */
+  .search-entry,
+  .search {
+    width: 100%;
+    max-width: 100%;
+    min-height: 54px;
+    margin-top: 24px;
+    padding: 0 15px;
+  }
+
+  /* Jarak antarbagian */
+  .page-section {
+    min-height: auto;
+    padding: 38px 0 28px;
+  }
+
+  .page-title {
+    margin-bottom: 24px;
+  }
+
+  .section-head {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .section-head h2 {
+    font-size: 20px;
+    line-height: 1.3;
+  }
+
+  /* Kartu konten */
+  .cards {
+    gap: 13px;
+  }
+
+  .card-body {
+    padding: 12px;
+  }
+
+  .card h3 {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* Konten tidak boleh melebar */
+  .shell,
+  .page-section,
+  .hero {
+    min-width: 0;
+  }
+}
+
+/* HP sangat kecil */
+@media (max-width: 380px) {
+  .shell {
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+
+  .brand {
+    font-size: 17px;
+  }
+
+  .nav-actions {
+    gap: 13px;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+}
+
+/* ===== END MOBILE LAYOUT REFINEMENT ===== */
+
+/* ===== FIX CARD THUMBNAIL ===== */
+.card-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.card-image img,
+.card-image .thumb-placeholder {
+  position: absolute;
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  object-fit: contain;
+  border-radius: 7px;
+}
+
+.card-image img {
+  z-index: 0;
+}
+
+.card-image .thumb-placeholder {
+  z-index: 0;
+}
+
+.card-image .image-label {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  color: #E0E3E7;
+  background: linear-gradient(transparent, #101216df);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+/* ===== END FIX CARD THUMBNAIL ===== */
+
+/* Hide thumbnail overlay label */
+.card-image .image-label {
+  display: none !important;
+}
+
+/* Hilangkan kotak pada tombol panah pencarian */
+.search-entry button[type="submit"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none;
+  color: var(--text);
+  padding: 8px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  appearance: none;
+}
+
+.search-entry button[type="submit"]:hover {
+  background: var(--panel) !important;
+  color: var(--blue-light);
 }
