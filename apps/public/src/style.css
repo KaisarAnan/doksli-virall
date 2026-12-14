@@ -1509,3 +1509,36 @@ footer span:first-child {
   image-rendering: auto;
 }
 /* ===== END FIX FOTO ===== */
+
+/* ===== VIRALTAMBAYAN CARD HEIGHT FIX ===== */
+.cards {
+  align-items: stretch;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.card-body .watch-button {
+  margin-top: auto;
+}
+
+/* ===== DETAIL IMAGE RATIO 2:3 ===== */
+.detail-image {
+  display: block;
+  width: min(100%, 460px);
+  height: calc(min(100vw - 64px, 460px) * 1.5);
+  max-height: none;
+  object-fit: cover;
+  margin: 0 auto 28px;
+  border-radius: 16px;
+}
+/* ===== END FIX ===== */
