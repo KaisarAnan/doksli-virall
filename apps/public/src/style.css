@@ -1493,3 +1493,19 @@ footer span:first-child {
   object-fit: cover !important;
 }
 /* ===== END PORTRAIT THUMBNAIL ===== */
+
+/* ===== FIX FOTO PUBLIC TANPA BLUR ===== */
+.card-image {
+  aspect-ratio: 2 / 3 !important;
+  background: #101216 !important;
+}
+
+.card-image img {
+  width: calc(100% - 16px) !important;
+  height: calc(100% - 16px) !important;
+  object-fit: cover !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  image-rendering: auto;
+}
+/* ===== END FIX FOTO ===== */
