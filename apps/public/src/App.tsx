@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search, Radio, Menu, X, ChevronRight, Eye,
-  ExternalLink, ArrowLeft, Home, Grid3X3, Volume2, VolumeX
+  Search, Radio, Menu, X, ChevronRight, Eye, Heart, Share2,
+  ExternalLink, ArrowLeft, ArrowUp, Home, Grid3X3, Volume2, VolumeX, Sun, Moon
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -21,6 +21,16 @@ type Category = {
   slug: string;
 };
 
+type SiteSetting = {
+  setting_key: string;
+  setting_value: unknown;
+};
+
+function getSetting<T>(settings: SiteSetting[], key: string, fallback: T): T {
+  const setting = settings.find(item => item.setting_key === key);
+  return setting ? (setting.setting_value as T) : fallback;
+}
+
 type Route = {
   path: string;
   page: string;
@@ -33,6 +43,7 @@ function getRoute(): Route {
 
   if (path === '/') return { path, page: 'home' };
   if (path === '/search') return { path, page: 'search' };
+  if (path === '/favorites') return { path, page: 'favorites' };
   if (path === '/kategori') return { path, page: 'categories' };
   if (parts[0] === 'kategori' && parts[1]) return { path, page: 'category', slug: parts[1] };
   if (parts[0] === 'konten' && parts[1]) return { path, page: 'detail', slug: parts[1] };
@@ -42,13 +53,73 @@ function getRoute(): Route {
 export default function App() {
   const [items, setItems] = useState<LinkItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSetting[]>([]);
+  const announcement = getSetting<{
+    enabled: boolean;
+    title: string;
+    message: string;
+    type: string;
+  }>(siteSettings, 'announcement', {
+    enabled: false,
+    title: '',
+    message: '',
+    type: 'info'
+  });
+
+  const popularTags = getSetting<string[]>(siteSettings, 'popular_tags', []);
+  const featuredIds = getSetting<string[]>(siteSettings, 'featured_stories', []);
+  const featuredItems = featuredIds
+    .map(id => items.find(item => item.id === id))
+    .filter((item): item is LinkItem => Boolean(item));
+
+  const editorPickIds = getSetting<string[]>(siteSettings, 'editors_picks', []);
+  const editorPickItems = editorPickIds
+    .map(id => items.find(item => item.id === id))
+    .filter((item): item is LinkItem => Boolean(item));
+
   const [route, setRoute] = useState<Route>(getRoute);
   const [query, setQuery] = useState('');
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('vt-favorites') || '[]'); }
+    catch { return []; }
+  });
+  const [reactions, setReactions] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('vt-reactions') || '{}'); }
+    catch { return {}; }
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [soundOn, setSoundOn] = useState(false);
   const [activeBanner, setActiveBanner] = useState(0);
+
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('vt-theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('vt-theme', theme);
+    } catch {}
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme(current => current === 'dark' ? 'light' : 'dark');
+  }
+
+  useEffect(() => {
+    const handleScroll = () => setShowBackToTop(window.scrollY > 350);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
   const bannerTouchStart = useRef(0);
 
   const audioRef = useRef<AudioContext | null>(null);
@@ -62,6 +133,7 @@ export default function App() {
   }, []);
 
   function navigate(path: string) {
+
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
     setRoute(getRoute());
     setMenuOpen(false);
@@ -132,6 +204,13 @@ export default function App() {
       if (categoriesResult.error) console.error(categoriesResult.error.message);
       else setCategories((categoriesResult.data || []) as Category[]);
 
+      const settingsResult = await supabase.from('site_settings')
+        .select('setting_key,setting_value')
+        .eq('is_public', true);
+
+      if (settingsResult.error) console.error(settingsResult.error.message);
+      else setSiteSettings((settingsResult.data || []) as SiteSetting[]);
+
       setLoading(false);
     }
     loadData();
@@ -165,6 +244,54 @@ export default function App() {
   const categoryItems = currentCategory
     ? items.filter(item => item.category_id === currentCategory.id)
     : [];
+
+  const trendingItems = useMemo(() => [...items]
+    .sort((a, b) => Number(b.public_view_count || 0) - Number(a.public_view_count || 0))
+    .slice(0, 4), [items]);
+
+  function toggleFavorite(id: string) {
+    setFavorites(current => {
+      const next = current.includes(id)
+        ? current.filter(itemId => itemId !== id)
+        : [...current, id];
+      localStorage.setItem('vt-favorites', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function setItemReaction(id: string, reaction: string) {
+    setReactions(current => {
+      const next = { ...current };
+      if (next[id] === reaction) delete next[id];
+      else next[id] = reaction;
+      localStorage.setItem('vt-reactions', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  async function shareItem(item: LinkItem) {
+    const url = window.location.origin + '/konten/' + item.id;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: item.title, text: item.description || item.title, url });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        alert('Link berhasil disalin!');
+      } else {
+        window.open('https://wa.me/?text=' + encodeURIComponent(item.title + ' ' + url), '_blank');
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name !== 'AbortError') {
+        window.open('https://wa.me/?text=' + encodeURIComponent(item.title + ' ' + url), '_blank');
+      }
+    }
+  }
+
+  function shareWhatsApp(item: LinkItem) {
+    const url = window.location.origin + '/konten/' + item.id;
+    const text = item.title + ' ' + url;
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
+  }
 
   function openLink(item: LinkItem) {
     window.open(item.target_url, '_blank', 'noopener,noreferrer');
@@ -208,6 +335,20 @@ export default function App() {
             <Eye size={14} />
             <span>{Number(item.public_view_count || 0).toLocaleString('en-PH')} pagtingin</span>
           </div>
+          <div className="card-actions">
+            <button
+              className={favorites.includes(item.id) ? 'favorite-button active' : 'favorite-button'}
+              onClick={() => toggleFavorite(item.id)}
+              aria-label="Idagdag o alisin sa paborito"
+              aria-pressed={favorites.includes(item.id)}
+            >
+              <Heart size={16} fill={favorites.includes(item.id) ? 'currentColor' : 'none'} />
+              {favorites.includes(item.id) ? 'Naka-save' : 'Paborito'}
+            </button>
+            <button className="share-button" onClick={() => shareItem(item)}>
+              <Share2 size={16} /> Ibahagi
+            </button>
+          </div>
           <button className="watch-button" onClick={() => go(`/konten/${item.id}`)}>
             Panoorin <ChevronRight size={15} />
           </button>
@@ -238,6 +379,10 @@ export default function App() {
   return (
     <main className="shell">
       <nav className="nav">
+          <button className="theme-toggle" onClick={toggleTheme} aria-label="Palitan ang tema" title="Palitan ang tema">
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+          </button>
         <button className="brand" onClick={() => go('/')}>
           <span className="brand-icon"><Radio size={22} /></span>
           <span>Viral<span className="brand-accent">Tambayan</span></span>
@@ -316,6 +461,16 @@ export default function App() {
               </div>
             </section>
 
+            {announcement.enabled && announcement.title && (
+              <section className="announcement-banner" aria-live="polite">
+                <span className="announcement-label">PAUNAWA</span>
+                <div className="announcement-content">
+                  <h3>{announcement.title}</h3>
+                  {announcement.message && <p>{announcement.message}</p>}
+                </div>
+              </section>
+            )}
+
             <section className="hero">
               <div className="hero-decoration">VT.</div>
               <div className="hero-copy">
@@ -343,6 +498,7 @@ export default function App() {
 
             <section className="collection">
               <div className="section-head">
+
                 <div><span className="eyebrow">HANAPIN ANG GUSTO MO</span><h2>Mga Kategorya<span className="red-dot">.</span></h2></div>
                 <button className="text-link" onClick={() => go('/kategori')}>Tingnan lahat <ChevronRight size={15} /></button>
               </div>
@@ -356,14 +512,104 @@ export default function App() {
               </div>
             </section>
 
+            {popularTags.length > 0 && (
+              <section className="collection">
+                <div className="section-head">
+                  <div>
+                    <span className="eyebrow">PAKSA NGAYON</span>
+                    <h2>Popular Tags<span className="red-dot">.</span></h2>
+                  </div>
+                </div>
+                <div className="popular-tags">
+                  {popularTags.map((tag, index) => (
+                    <button key={tag + index} className="popular-tag"
+                      onClick={() => { setQuery(tag); go('/search'); }}>
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {featuredItems.length > 0 && (
+              <section className="collection">
+                <div className="section-head">
+                  <div>
+                    <span className="eyebrow">PINILI NG EDITOR</span>
+                    <h2>Featured Stories<span className="red-dot">.</span></h2>
+                  </div>
+                  <span className="count">{featuredItems.length} tampok</span>
+                </div>
+                <Cards data={featuredItems} />
+              </section>
+            )}
+
+            {editorPickItems.length > 0 && (
+              <section className="collection">
+                <div className="section-head">
+                  <div>
+                    <span className="eyebrow">REKOMENDASYON NG EDITOR</span>
+                    <h2>Editor's Picks<span className="red-dot">.</span></h2>
+                  </div>
+                  <span className="count">{editorPickItems.length} pinili</span>
+                </div>
+                <Cards data={editorPickItems} />
+              </section>
+            )}
+
+            {trendingItems.length > 0 && (
+              <section className="collection">
+                <div className="section-head">
+                  <div>
+                    <span className="eyebrow">PINAKAMARAMING PAGTINGIN</span>
+                    <h2>Trending Ngayon<span className="red-dot">.</span></h2>
+                  </div>
+                  <span className="count">Top {trendingItems.length}</span>
+                </div>
+                <Cards data={trendingItems} />
+              </section>
+            )}
+
             <section className="collection">
               <div className="section-head">
-                <div><span className="eyebrow">MGA BAGONG NILALAMAN</span><h2>Bago<span className="red-dot">.</span></h2></div>
+                <div>
+
+            <span className="eyebrow">MGA BAGONG NILALAMAN</span><h2>Bago<span className="red-dot">.</span></h2></div>
                 <span className="count">{items.length} konten</span>
               </div>
               <Cards data={items.slice(0, 8)} />
             </section>
           </>
+        )}
+
+        {route.page === 'favorites' && (
+          <section className="page-section">
+            <PageTitle
+              eyebrow="NATIPID NA NILALAMAN"
+              title="Aking mga Paborito"
+              description="Dito makikita ang lahat ng nilalamang iyong na-save."
+            />
+            {loading ? (
+              <Skeletons />
+            ) : favorites.length === 0 ? (
+              <div className="category-empty">
+                <div className="category-empty-icon"><Heart size={27} /></div>
+                <h3>Wala ka pang paborito</h3>
+                <p>Pindutin ang Paborito sa isang post para maidagdag ito rito.</p>
+                <button className="watch-button" onClick={() => go('/')}>
+                  Mag-explore ng nilalaman <ChevronRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="section-head">
+                  <h2>Mga Na-save</h2>
+                  <span className="count">{favorites.length} paborito</span>
+                </div>
+                <Cards data={items.filter(item => favorites.includes(item.id))} />
+              </>
+            )}
+          </section>
         )}
 
         {route.page === 'search' && (
@@ -421,7 +667,7 @@ export default function App() {
         {route.page === 'detail' && (
           <section className="page-section">
             <button className="back-button" onClick={() => window.history.length > 1 ? window.history.back() : go('/')}>
-              <ArrowLeft size={16} /> Kembali
+              <ArrowLeft size={16} /> Bumalik
             </button>
             {!currentItem ? (
               <p className="notice">{loading ? 'Memuat detail konten...' : 'Konten tidak ditemukan atau belum dipublikasikan.'}</p>
@@ -432,12 +678,40 @@ export default function App() {
                     <img className="detail-image" src={currentItem.thumbnail_url} alt={currentItem.title} />
                   </div>
                 )}
-                <span className="eyebrow">DETALYE NG NILALAMAN</span>
+                <span className="eyebrow">TUNGKOL SA NILALAMAN</span>
                 <h1>{currentItem.title}</h1>
                 <p>{currentItem.description || 'Walang paglalarawan para sa nilalamang ito.'}</p>
                 <div className="detail-views"><Eye size={16} /><span>{Number(currentItem.public_view_count || 0).toLocaleString('en-PH')} pagtingin</span></div>
+                <div className="detail-reactions">
+                  <span className="reaction-label">Ano ang masasabi mo?</span>
+                  <div className="reaction-options">
+                    {[
+                      { value: 'like', emoji: '👍', label: 'Gusto ko' },
+                      { value: 'love', emoji: '❤️', label: 'Gustong-gusto' },
+                      { value: 'fun', emoji: '😂', label: 'Nakakatawa' }
+                    ].map(reaction => (
+                      <button
+                        key={reaction.value}
+                        className={reactions[currentItem.id] === reaction.value ? 'reaction-button active' : 'reaction-button'}
+                        onClick={() => setItemReaction(currentItem.id, reaction.value)}
+                        aria-pressed={reactions[currentItem.id] === reaction.value}
+                        aria-label={reaction.label}
+                      >
+                        {reaction.emoji}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="detail-share">
+                  <button className="share-button" onClick={() => shareItem(currentItem)}>
+                    <Share2 size={16} /> Ibahagi
+                  </button>
+                  <button className="whatsapp-button" onClick={() => shareWhatsApp(currentItem)}>
+                    Ibahagi sa WhatsApp
+                  </button>
+                </div>
                 <button className="watch-button detail-button" onClick={() => openLink(currentItem)}>
-                  Buksan ang nilalaman <ExternalLink size={16} />
+                  Panoorin <ExternalLink size={16} />
                 </button>
               </article>
             )}
@@ -452,7 +726,32 @@ export default function App() {
         )}
       </div>
 
-      <footer>
+      {showBackToTop && (
+        <button
+          className="back-to-top"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Bumalik sa itaas"
+          title="Bumalik sa itaas"
+        >
+          <ArrowUp size={20} />
+        </button>
+      )}
+
+      <footer>      <nav className="mobile-bottom-nav" aria-label="Navigasyon sa mobile">
+        <button className={route.page === 'home' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/')}>
+          <Home size={19} /><span>Tahanan</span>
+        </button>
+        <button className={route.page === 'search' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/search')}>
+          <Search size={19} /><span>Maghanap</span>
+        </button>
+        <button className={route.page === 'categories' || route.page === 'category' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/kategori')}>
+          <Grid3X3 size={19} /><span>Kategorya</span>
+        </button>
+        <button className={route.page === 'favorites' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/favorites')}>
+          <Heart size={19} /><span>Paborito</span>
+        </button>
+      </nav>
+
         <span className="footer-brand">ViralTambayan<span className="red-dot">.</span></span>
         <span>© {new Date().getFullYear()} · Ang iyong online na tambayan.</span>
       </footer>

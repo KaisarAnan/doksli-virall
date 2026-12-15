@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   LogOut, Plus, LayoutDashboard, Tags, Trash2, Pencil, X,
   Upload, Copy, Image, Menu, FileText, Home, ExternalLink,
-  CheckCircle2, Clock3, Eye
+  CheckCircle2, Clock3, Eye, Settings
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -31,7 +31,8 @@ const navItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'konten', label: 'Kelola Konten', icon: FileText },
   { id: 'kategori', label: 'Kategori', icon: Tags },
-  { id: 'foto-url', label: 'Foto to URL', icon: Image }
+  { id: 'foto-url', label: 'Foto to URL', icon: Image },
+  { id: 'pengaturan', label: 'Pengaturan Website', icon: Settings }
 ];
 
 export default function App() {
@@ -65,6 +66,14 @@ export default function App() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploadedImageUrl, setUploadedImageUrl] = useState('');
+
+  const [featuredStories, setFeaturedStories] = useState<string[]>([]);
+  const [editorsPicks, setEditorsPicks] = useState<string[]>([]);
+  const [announcementEnabled, setAnnouncementEnabled] = useState(false);
+  const [announcementTitle, setAnnouncementTitle] = useState('');
+  const [announcementMessage, setAnnouncementMessage] = useState('');
+  const [announcementType, setAnnouncementType] = useState('info');
+  const [popularTagsText, setPopularTagsText] = useState('');
   const [uploading, setUploading] = useState(false);
 
   function navigate(nextPage: string) {
@@ -88,14 +97,17 @@ export default function App() {
   async function load() {
     if (!supabase) return;
 
-    const [linksResult, categoriesResult, viewsResult] = await Promise.all([
+    const [linksResult, categoriesResult, viewsResult, settingsResult] = await Promise.all([
       supabase.from('links')
         .select('id,title,target_url,description,thumbnail_url,category_id,is_published,click_count,public_view_count')
         .order('created_at', { ascending: false }),
       supabase.from('categories')
         .select('id,name,slug,description,is_active')
         .order('created_at', { ascending: true }),
-      supabase.from('link_internal_views').select('link_id,view_count')
+      supabase.from('link_internal_views').select('link_id,view_count'),
+      supabase.from('site_settings')
+        .select('setting_key,setting_value')
+        .eq('is_public', true)
     ]);
 
     if (linksResult.error) setMessage(linksResult.error.message);
@@ -113,6 +125,35 @@ export default function App() {
 
     if (categoriesResult.error) setMessage(categoriesResult.error.message);
     else setCategories((categoriesResult.data || []) as Category[]);
+
+    if (settingsResult.error) {
+      setMessage('Gagal memuat pengaturan: ' + settingsResult.error.message);
+    } else {
+      const settings = new Map(
+        (settingsResult.data || []).map(item => [
+          item.setting_key,
+          item.setting_value
+        ])
+      );
+
+      const featured = settings.get('featured_stories');
+      const editors = settings.get('editors_picks');
+      const announcement = settings.get('announcement') as {
+        enabled?: boolean;
+        title?: string;
+        message?: string;
+        type?: string;
+      } | undefined;
+      const tags = settings.get('popular_tags');
+
+      setFeaturedStories(Array.isArray(featured) ? featured : []);
+      setEditorsPicks(Array.isArray(editors) ? editors : []);
+      setAnnouncementEnabled(Boolean(announcement?.enabled));
+      setAnnouncementTitle(announcement?.title || '');
+      setAnnouncementMessage(announcement?.message || '');
+      setAnnouncementType(announcement?.type || 'info');
+      setPopularTagsText(Array.isArray(tags) ? tags.join('\n') : '');
+    }
   }
 
   useEffect(() => {
@@ -181,6 +222,57 @@ export default function App() {
     setNewPassword('');
     setMessage('Password berhasil diperbarui. Silakan masuk kembali.');
     await supabase.auth.signOut();
+  }
+
+
+  async function saveSiteSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase) return;
+
+    const now = new Date().toISOString();
+    const settings = [
+      {
+        setting_key: 'featured_stories',
+        setting_value: featuredStories,
+        is_public: true,
+        updated_at: now
+      },
+      {
+        setting_key: 'editors_picks',
+        setting_value: editorsPicks,
+        is_public: true,
+        updated_at: now
+      },
+      {
+        setting_key: 'announcement',
+        setting_value: {
+          enabled: announcementEnabled,
+          title: announcementTitle.trim(),
+          message: announcementMessage.trim(),
+          type: announcementType
+        },
+        is_public: true,
+        updated_at: now
+      },
+      {
+        setting_key: 'popular_tags',
+        setting_value: popularTagsText
+          .split(/[,\\n]/)
+          .map(tag => tag.trim())
+          .filter(Boolean),
+        is_public: true,
+        updated_at: now
+      }
+    ];
+
+    const { error } = await supabase
+      .from('site_settings')
+      .upsert(settings, { onConflict: 'setting_key' });
+
+    setMessage(error
+      ? 'Gagal menyimpan pengaturan: ' + error.message
+      : 'Pengaturan website berhasil disimpan.'
+    );
   }
 
   function clearLinkForm() {
@@ -917,6 +1009,139 @@ export default function App() {
                 <h2>Petunjuk</h2>
                 <p>Setelah URL berhasil dibuat, salin URL tersebut dan tempelkan pada kolom URL Thumbnail saat menambahkan konten.</p>
               </section>
+            </>
+          )}
+
+
+          {page === 'pengaturan' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">WEBSITE CONFIGURATION</p>
+                  <h1>Pengaturan Website</h1>
+                  <p>Atur konten unggulan dan informasi yang tampil di ViralTambayan.</p>
+                </div>
+              </div>
+
+              <form className="panel form-panel" onSubmit={saveSiteSettings}>
+                <div className="panel-heading">
+                  <div>
+                    <h2>Featured Stories</h2>
+                    <p>Pilih konten yang akan ditampilkan sebagai cerita unggulan.</p>
+                  </div>
+                </div>
+
+                <div className="settings-choice-list">
+                  {rows.filter(item => item.is_published).map(item => (
+                    <label className="settings-choice" key={'featured-' + item.id}>
+                      <input
+                        type="checkbox"
+                        checked={featuredStories.includes(item.id)}
+                        onChange={e => setFeaturedStories(current =>
+                          e.target.checked
+                            ? [...current, item.id]
+                            : current.filter(id => id !== item.id)
+                        )}
+                      />
+                      <span>{item.title}</span>
+                    </label>
+                  ))}
+                  {rows.filter(item => item.is_published).length === 0 && (
+                    <p className="empty-state">Belum ada konten yang dipublikasikan.</p>
+                  )}
+                </div>
+
+                <div className="settings-divider"></div>
+
+                <div className="panel-heading">
+                  <div>
+                    <h2>Editor's Picks</h2>
+                    <p>Pilih konten pilihan editor. Pilihan ini terpisah dari Featured Stories.</p>
+                  </div>
+                </div>
+
+                <div className="settings-choice-list">
+                  {rows.filter(item => item.is_published).map(item => (
+                    <label className="settings-choice" key={'editor-' + item.id}>
+                      <input
+                        type="checkbox"
+                        checked={editorsPicks.includes(item.id)}
+                        onChange={e => setEditorsPicks(current =>
+                          e.target.checked
+                            ? [...current, item.id]
+                            : current.filter(id => id !== item.id)
+                        )}
+                      />
+                      <span>{item.title}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="settings-divider"></div>
+
+                <div className="panel-heading">
+                  <div>
+                    <h2>Announcement</h2>
+                    <p>Atur pengumuman yang tampil di website publik.</p>
+                  </div>
+                </div>
+
+                <label className="settings-choice">
+                  <input
+                    type="checkbox"
+                    checked={announcementEnabled}
+                    onChange={e => setAnnouncementEnabled(e.target.checked)}
+                  />
+                  <span>Tampilkan pengumuman</span>
+                </label>
+
+                <label>Judul Pengumuman</label>
+                <input
+                  value={announcementTitle}
+                  onChange={e => setAnnouncementTitle(e.target.value)}
+                  placeholder="Masukkan judul pengumuman"
+                />
+
+                <label>Isi Pengumuman</label>
+                <textarea
+                  value={announcementMessage}
+                  onChange={e => setAnnouncementMessage(e.target.value)}
+                  placeholder="Masukkan isi pengumuman"
+                />
+
+                <label>Jenis Pengumuman</label>
+                <select
+                  value={announcementType}
+                  onChange={e => setAnnouncementType(e.target.value)}
+                >
+                  <option value="info">Informasi</option>
+                  <option value="success">Sukses</option>
+                  <option value="warning">Peringatan</option>
+                  <option value="danger">Penting</option>
+                </select>
+
+                <div className="settings-divider"></div>
+
+                <div className="panel-heading">
+                  <div>
+                    <h2>Popular Tags</h2>
+                    <p>Masukkan satu tag per baris. Tag juga boleh dipisahkan dengan koma.</p>
+                  </div>
+                </div>
+
+                <label>Daftar Tag Populer</label>
+                <textarea
+                  value={popularTagsText}
+                  onChange={e => setPopularTagsText(e.target.value)}
+                  placeholder={'Trending\nViral\nEntertainment'}
+                />
+
+                <div className="form-actions">
+                  <button className="primary-button" type="submit">
+                    Simpan Semua Pengaturan
+                  </button>
+                </div>
+              </form>
             </>
           )}
 
