@@ -48,7 +48,18 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [soundOn, setSoundOn] = useState(false);
+  const [activeBanner, setActiveBanner] = useState(0);
+  const bannerTouchStart = useRef(0);
+
   const audioRef = useRef<AudioContext | null>(null);
+
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveBanner(current => (current + 1) % 3);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   function navigate(path: string) {
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
@@ -198,7 +209,7 @@ export default function App() {
             <span>{Number(item.public_view_count || 0).toLocaleString('en-PH')} pagtingin</span>
           </div>
           <button className="watch-button" onClick={() => go(`/konten/${item.id}`)}>
-            Basahin pa <ChevronRight size={15} />
+            Panoorin <ChevronRight size={15} />
           </button>
         </div>
       </article>
@@ -267,12 +278,50 @@ export default function App() {
       <div key={route.path} className="page-transition">
         {route.page === 'home' && (
           <>
+
+            <section className="home-banner" onTouchStart={event => { bannerTouchStart.current = event.touches[0].clientX; }} onTouchEnd={event => { const distance = event.changedTouches[0].clientX - bannerTouchStart.current; if (Math.abs(distance) > 45) setActiveBanner(current => (current + (distance < 0 ? 1 : 2)) % 3); }}>
+              <div className="banner-track" style={{ transform: "translateX(-" + (activeBanner * 100) + "%)" }}>
+                <article className="banner-slide banner-one">
+                  <span className="banner-kicker">VIRALTAMBAYAN • 01</span>
+                  <h2>WELCOME SA <em>TAMBAYAN.</em></h2>
+                  <p>Mga kuwento at paksang pinag-uusapan. Tuklasin ang mga bagong nilalaman dito.</p>
+                </article>
+                <article className="banner-slide banner-two">
+                  <span className="banner-kicker">TUKLASIN • 02</span>
+                  <h2>HANAPIN ANG <em>GUSTO MO.</em></h2>
+                  <p>Tuklasin ang iba't ibang kategorya at hanapin ang kuwentong gusto mong basahin.</p>
+                </article>
+                <article className="banner-slide banner-three">
+                  <span className="banner-kicker">MADALING MANOOD • 03</span>
+                  <h2>ISANG TAP <em>LANG.</em></h2>
+                  <p>Pumili ng post at pindutin ang Tonton para buksan ang link.</p>
+                </article>
+              </div>
+              <div className="banner-controls">
+                <div className="banner-dots">
+                  {[0, 1, 2].map(index => (
+                    <button key={index} type="button"
+                      className={activeBanner === index ? 'active' : ''}
+                      aria-label={'Slide ' + (index + 1)}
+                      onClick={() => setActiveBanner(index)}
+                    />
+                  ))}
+                </div>
+                <div className="banner-arrows">
+                  <button type="button" aria-label="Previous slide"
+                    onClick={() => setActiveBanner(current => (current + 2) % 3)}>‹</button>
+                  <button type="button" aria-label="Next slide"
+                    onClick={() => setActiveBanner(current => (current + 1) % 3)}>›</button>
+                </div>
+              </div>
+            </section>
+
             <section className="hero">
               <div className="hero-decoration">VT.</div>
               <div className="hero-copy">
-                <span className="eyebrow">ANG IYONG ARAW-ARAW NA VIRAL NA BALITA</span>
-                <h1>Ano ang pinag-uusapan<br />sa <em>tambayan?</em></h1>
-                <p className="sub">Mga kuwento, uso, at nilalamang pinag-uusapan ngayon.</p>
+                
+                
+                
                 <form className="search-entry" onSubmit={event => { event.preventDefault(); go('/search'); }}>
                   <Search size={19} />
                   <input value={query} onChange={event => setQuery(event.target.value)}

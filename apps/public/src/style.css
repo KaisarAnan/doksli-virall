@@ -1574,3 +1574,260 @@ footer span:first-child {
   border-radius: 0;
 }
 /* ===== END ALIGNMENT AND DETAIL IMAGE FIX ===== */
+
+/* ===== VIRALTAMBAYAN WATCH GUIDE ===== */
+.watch-guide {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 42px;
+  padding: 22px 24px;
+  background: linear-gradient(120deg, #181C23, #202630);
+  border: 1px solid #303945;
+  border-radius: 16px;
+}
+
+.watch-guide h2 {
+  margin: 8px 0 5px;
+  color: var(--text);
+  font: 600 20px 'Space Grotesk', sans-serif;
+}
+
+.watch-guide-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.watch-guide-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 15px;
+  color: var(--text);
+  background: #526B8030;
+  border: 1px solid #526B80;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.watch-guide-toggle:hover {
+  background: #526B8050;
+}
+
+.watch-guide-steps {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+}
+
+.watch-guide-steps > div {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+}
+
+.watch-guide-steps > div > span {
+  color: var(--blue-light);
+  font: 700 17px 'Space Grotesk', sans-serif;
+}
+
+.watch-guide-steps p {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.watch-guide-steps strong {
+  color: var(--text);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .watch-guide {
+    grid-template-columns: 1fr;
+    padding: 19px;
+  }
+
+  .watch-guide h2 {
+    font-size: 18px;
+  }
+
+  .watch-guide-toggle {
+    width: 100%;
+  }
+
+  .watch-guide-steps {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+}
+/* ===== END WATCH GUIDE ===== */
+
+/* ===== VIRALTAMBAYAN HOME BANNER SLIDER ===== */
+.home-banner {
+  position: relative;
+  overflow: hidden;
+  margin: 18px 0 28px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #181C23;
+  touch-action: pan-y;
+}
+
+.banner-track {
+  display: flex;
+  transition: transform .55s cubic-bezier(.22,.7,.25,1);
+}
+
+.banner-slide {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 100%;
+  min-width: 0;
+  min-height: 205px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 30px 32px 48px;
+  overflow: hidden;
+}
+
+.banner-slide::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 230px;
+  height: 230px;
+  right: 5%;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  border: 1px solid #7894A81c;
+  box-shadow: 0 0 0 28px #7894A808, 0 0 0 58px #7894A805;
+}
+
+.banner-one {
+  background: radial-gradient(ellipse at 85% 50%, #526B8038, transparent 55%), #181C23;
+}
+
+.banner-two {
+  background: radial-gradient(ellipse at 85% 50%, #7894A82b, transparent 55%), #1b2028;
+}
+
+.banner-three {
+  background: radial-gradient(ellipse at 85% 50%, #526B8040, transparent 55%), #171d25;
+}
+
+.banner-kicker {
+  color: var(--blue-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.banner-slide h2 {
+  max-width: 650px;
+  margin: 13px 0 8px;
+  color: var(--text);
+  font: 700 clamp(25px, 5vw, 39px)/1.12 'Space Grotesk', sans-serif;
+  letter-spacing: -1.3px;
+}
+
+.banner-slide h2 em {
+  color: var(--blue-light);
+  font-style: normal;
+}
+
+.banner-slide p {
+  max-width: 510px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.banner-controls {
+  position: absolute;
+  right: 22px;
+  bottom: 17px;
+  left: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.banner-dots,
+.banner-arrows {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.banner-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: #929ba655;
+  cursor: pointer;
+  transition: .25s ease;
+}
+
+.banner-dots button.active {
+  width: 22px;
+  background: var(--blue-light);
+}
+
+.banner-arrows button {
+  width: 29px;
+  height: 29px;
+  color: var(--text);
+  background: #30394580;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .home-banner {
+    margin: 12px 0 24px;
+    border-radius: 14px;
+  }
+
+  .banner-slide {
+    min-height: 195px;
+    padding: 25px 20px 48px;
+  }
+
+  .banner-slide h2 {
+    font-size: 27px;
+  }
+
+  .banner-slide p {
+    max-width: 90%;
+    font-size: 12px;
+  }
+
+  .banner-controls {
+    right: 17px;
+    left: 20px;
+    bottom: 13px;
+  }
+}
+/* ===== END HOME BANNER SLIDER ===== */
