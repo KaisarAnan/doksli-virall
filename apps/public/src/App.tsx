@@ -208,7 +208,7 @@ export default function App() {
         .select('setting_key,setting_value')
         .eq('is_public', true);
 
-      if (settingsResult.error) console.error(settingsResult.error.message);
+      if (settingsResult.error) setError('Settings: ' + settingsResult.error.message);
       else setSiteSettings((settingsResult.data || []) as SiteSetting[]);
 
       setLoading(false);
