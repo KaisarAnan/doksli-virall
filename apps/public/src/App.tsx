@@ -556,6 +556,18 @@ export default function App() {
         <div className="nav-actions">
           <button className="nav-link" onClick={() => go('/')}>Tahanan</button>
           <button className="nav-link" onClick={() => go('/search')}>Maghanap</button>
+          <button
+            className="nav-link"
+            onClick={() => {
+              if (window.confirm('Yakin ingin keluar dari ViralTambayan?')) {
+                localStorage.removeItem('vt-visitor');
+                setVisitor(null);
+                setMenuOpen(false);
+              }
+            }}
+          >
+            Keluar
+          </button>
           <button className="sound-button" onClick={() => setSoundOn(!soundOn)} aria-label="Aktifkan atau matikan suara">
             {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </button>
