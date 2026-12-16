@@ -63,6 +63,16 @@ export default function App() {
     en: ['Admin Login', 'Sign in using your administrator account.', 'Email address', 'Password', 'Sign in', 'Forgot password?', 'Language']
   }[language];
 
+  const navLabels = {
+    fil: { dashboard: 'Dashboard', konten: 'Pamahalaan ang Nilalaman', kategori: 'Mga Kategorya', 'foto-url': 'Larawan to URL', pengaturan: 'Mga Setting ng Website', pengunjung: 'Mga Bisita' },
+    id: { dashboard: 'Dashboard', konten: 'Kelola Konten', kategori: 'Kategori', 'foto-url': 'Foto ke URL', pengaturan: 'Pengaturan Website', pengunjung: 'Pengunjung' },
+    en: { dashboard: 'Dashboard', konten: 'Manage Content', kategori: 'Categories', 'foto-url': 'Image to URL', pengaturan: 'Website Settings', pengunjung: 'Visitors' }
+  }[language];
+  const adminUi = {
+    fil: { menu: 'PANGUNAHING MENU', website: 'Tingnan ang Website', logout: 'Mag-logout', openMenu: 'Buksan ang menu' },
+    id: { menu: 'MENU UTAMA', website: 'Lihat Website', logout: 'Keluar', openMenu: 'Buka menu' },
+    en: { menu: 'MAIN MENU', website: 'View Website', logout: 'Log out', openMenu: 'Open menu' }
+  }[language];
   const [session, setSession] = useState<any>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -687,7 +697,7 @@ export default function App() {
           </button>
         </div>
 
-        <p className="nav-caption">MENU UTAMA</p>
+        <p className="nav-caption">{adminUi.menu}</p>
         <nav className="side-nav">
           {navItems.map(item => {
             const Icon = item.icon;
@@ -698,7 +708,7 @@ export default function App() {
                 onClick={() => navigate(item.id)}
               >
                 <Icon size={18} />
-                <span>{item.label}</span>
+                <span>{navLabels[item.id as keyof typeof navLabels]}</span>
               </button>
             );
           })}
@@ -706,10 +716,10 @@ export default function App() {
 
         <div className="sidebar-bottom">
           <a href="https://doksli-virall-xi.vercel.app" target="_blank" rel="noreferrer">
-            <Home size={17} /> Lihat Website <ExternalLink size={14} />
+            <Home size={17} /> {adminUi.website} <ExternalLink size={14} />
           </a>
           <button className="logout-button" onClick={() => supabase?.auth.signOut()}>
-            <LogOut size={17} /> Keluar
+            <LogOut size={17} /> {adminUi.logout}
           </button>
         </div>
       </aside>
@@ -718,7 +728,7 @@ export default function App() {
         <header className="topbar">
           <button
             className="mobile-menu"
-            aria-label="Buka menu"
+            aria-label={adminUi.openMenu}
             onClick={() => setSidebarOpen(true)}
           >
             <Menu size={22} />

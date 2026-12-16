@@ -79,6 +79,11 @@ export default function App() {
     en: ['Welcome to ViralTambayan!', 'Enter your nickname to continue.', 'Your nickname', 'Enter Tambayan', 'Nickname: 2–24 characters.', 'Language']
   }[language];
 
+  const ui = {
+    fil: { home: 'Tahanan', search: 'Maghanap', logout: 'Mag-logout', confirmLogout: 'Sigurado ka bang gusto mong mag-logout?', searchPlaceholder: 'Maghanap ng nilalaman...', back: 'Bumalik sa Tahanan', menu: 'Buksan ang menu', theme: 'Palitan ang tema' },
+    id: { home: 'Beranda', search: 'Cari', logout: 'Keluar', confirmLogout: 'Yakin ingin keluar dari ViralTambayan?', searchPlaceholder: 'Cari konten...', back: 'Kembali ke Beranda', menu: 'Buka menu', theme: 'Ubah tema' },
+    en: { home: 'Home', search: 'Search', logout: 'Log out', confirmLogout: 'Are you sure you want to log out of ViralTambayan?', searchPlaceholder: 'Search content...', back: 'Back to Home', menu: 'Open menu', theme: 'Toggle theme' }
+  }[language];
   const [visitor, setVisitor] = useState<VisitorProfile | null>(readVisitor);
   const [tutorialStep, setTutorialStep] = useState<number | null>(() =>
     localStorage.getItem('vt-tutorial-done') === 'yes' ? null : 0
@@ -544,7 +549,7 @@ export default function App() {
   return (
     <main className="shell">
       <nav className="nav">
-          <button className="theme-toggle" onClick={toggleTheme} aria-label="Palitan ang tema" title="Palitan ang tema">
+          <button className="theme-toggle" onClick={toggleTheme} aria-label={ui.theme} title={ui.theme}>
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
           </button>
@@ -554,12 +559,12 @@ export default function App() {
         </button>
 
         <div className="nav-actions">
-          <button className="nav-link" onClick={() => go('/')}>Tahanan</button>
-          <button className="logout-button" onClick={() => go('/search')}>Maghanap</button>
+          <button className="nav-link" onClick={() => go('/')}>{ui.home}</button>
+          <button className="nav-link" onClick={() => go('/search')}>{ui.search}</button>
           <button
             className="nav-link"
             onClick={() => {
-              if (window.confirm('Yakin ingin keluar dari ViralTambayan?')) {
+              if (window.confirm(ui.confirmLogout)) {
                 localStorage.removeItem('vt-visitor');
                 setVisitor(null);
                 setMenuOpen(false);
@@ -571,7 +576,7 @@ export default function App() {
           <button className="sound-button" onClick={() => setSoundOn(!soundOn)} aria-label="Aktifkan atau matikan suara">
             {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </button>
-          <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Buka menu">
+          <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label={ui.menu}>
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
@@ -585,8 +590,8 @@ export default function App() {
               <h3>Tuklasin</h3>
               <button className="menu-close" onClick={() => setMenuOpen(false)}><X size={18} /></button>
             </div>
-            <button className="category-option" onClick={() => go('/')}>Tahanan <ChevronRight size={16} /></button>
-            <button className="category-option" onClick={() => go('/search')}>Maghanap <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/')}>{ui.home} <ChevronRight size={16} /></button>
+            <button className="category-option" onClick={() => go('/search')}>{ui.search} <ChevronRight size={16} /></button>
             <button className="category-option" onClick={() => go('/kategori')}>Lahat ng Kategorya <ChevronRight size={16} /></button>
             {categories.map(category => (
               <button className="category-option" key={category.id} onClick={() => go(`/kategori/${category.slug}`)}>
@@ -657,7 +662,7 @@ export default function App() {
                 <form className="search-entry" onSubmit={event => { event.preventDefault(); go('/search'); }}>
                   <Search size={19} />
                   <input value={query} onChange={event => setQuery(event.target.value)}
-                    placeholder="Maghanap ng nilalaman..." aria-label="Maghanap ng nilalaman" />
+                    placeholder={ui.searchPlaceholder} aria-label={ui.search} />
                   <button type="submit" aria-label="Maghanap"><ChevronRight size={19} /></button>
                 </form>
                 {query.trim() && (
@@ -898,7 +903,7 @@ export default function App() {
         {route.page === 'notfound' && (
           <section className="page-section">
             <PageTitle eyebrow="404" title="Walang ganitong pahina" />
-            <button className="watch-button" onClick={() => go('/')}>Bumalik sa Tahanan <Home size={16} /></button>
+            <button className="watch-button" onClick={() => go('/')}>{ui.back} <Home size={16} /></button>
           </section>
         )}
       </div>
@@ -1001,10 +1006,10 @@ export default function App() {
 
       <footer>      <nav className="mobile-bottom-nav" aria-label="Navigasyon sa mobile">
         <button className={route.page === 'home' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/')}>
-          <Home size={19} /><span>Tahanan</span>
+          <Home size={19} /><span>{ui.home}</span>
         </button>
         <button className={route.page === 'search' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/search')}>
-          <Search size={19} /><span>Maghanap</span>
+          <Search size={19} /><span>{ui.search}</span>
         </button>
         <button className={route.page === 'categories' || route.page === 'category' ? 'mobile-nav-item active' : 'mobile-nav-item'} onClick={() => go('/kategori')}>
           <Grid3X3 size={19} /><span>Kategorya</span>
