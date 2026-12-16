@@ -1192,3 +1192,65 @@ select:focus {
   border-radius: 5px;
   background: var(--accent-light);
 }
+
+
+/* MODERN UI REFRESH */
+
+/* Admin login - modern CMS design */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(82,107,128,.13), transparent 55%),
+    #101216;
+}
+.login form {
+  width: min(420px, 100%);
+  padding: 34px;
+  border: 1px solid #303945;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #202630, #181c23);
+  box-shadow: 0 24px 70px rgba(0,0,0,.35);
+  animation: adminLoginAppear .45s ease both;
+}
+.login form p.eyebrow {
+  color: #7894a8;
+  letter-spacing: 2px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.login form input,
+.login form select {
+  width: 100%;
+  min-height: 47px;
+  padding: 0 14px;
+  border: 1px solid #394552;
+  border-radius: 12px;
+  background: #101216;
+  color: #e0e3e7;
+  outline: none;
+}
+.login form input:focus,
+.login form select:focus {
+  border-color: #7894a8;
+  box-shadow: 0 0 0 3px rgba(120,148,168,.13);
+}
+.login form button {
+  min-height: 47px;
+  border-radius: 12px;
+  font-weight: 700;
+  transition: transform .2s, filter .2s;
+}
+.login form button:active {
+  transform: scale(.98);
+}
+@keyframes adminLoginAppear {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 480px) {
+  .login form { padding: 26px 21px; }
+}
+

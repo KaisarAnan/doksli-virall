@@ -555,7 +555,7 @@ export default function App() {
 
         <div className="nav-actions">
           <button className="nav-link" onClick={() => go('/')}>Tahanan</button>
-          <button className="nav-link" onClick={() => go('/search')}>Maghanap</button>
+          <button className="logout-button" onClick={() => go('/search')}>Maghanap</button>
           <button
             className="nav-link"
             onClick={() => {

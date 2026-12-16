@@ -2495,3 +2495,114 @@ button {
     padding: 26px 20px;
   }
 }
+
+
+/* MODERN UI REFRESH */
+
+/* Public login - premium dark design */
+.visitor-login-card {
+  width: min(440px, calc(100% - 32px));
+  margin: 32px auto;
+  padding: 32px;
+  border: 1px solid #303945;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #202630, #181c23 75%);
+  box-shadow: 0 24px 70px rgba(0,0,0,.35);
+  animation: loginAppear .45s ease both;
+}
+.visitor-login-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 30px;
+}
+.visitor-login-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: #303d4b;
+  color: #dce6ee;
+}
+.visitor-language {
+  max-width: 130px;
+  padding: 10px 13px;
+  border: 1px solid #394552;
+  border-radius: 12px;
+  background: #181c23;
+  color: #e0e3e7;
+}
+.visitor-login-title {
+  margin: 0 0 10px;
+  color: #e0e3e7;
+  font-size: clamp(25px, 6vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -.8px;
+  font-weight: 750;
+}
+.visitor-login-desc {
+  margin: 0 0 25px;
+  color: #929ba6;
+  line-height: 1.7;
+}
+.visitor-login-card input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 15px;
+  border: 1px solid #394552;
+  border-radius: 13px;
+  background: #101216;
+  color: #e0e3e7;
+  outline: none;
+}
+.visitor-login-card input:focus {
+  border-color: #7894a8;
+  box-shadow: 0 0 0 3px rgba(120,148,168,.13);
+}
+.visitor-login-card button[type="submit"] {
+  min-height: 49px;
+  border-radius: 13px;
+  font-weight: 700;
+  transition: transform .2s, filter .2s;
+}
+.visitor-login-card button[type="submit"]:active {
+  transform: scale(.98);
+}
+
+/* Logout button */
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 1px solid rgba(190,115,115,.3);
+  border-radius: 11px;
+  background: rgba(150,75,75,.10);
+  color: #d9a1a1;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .2s, border-color .2s, transform .2s;
+}
+.logout-button:hover {
+  background: rgba(150,75,75,.2);
+  border-color: rgba(190,115,115,.55);
+}
+.logout-button:active {
+  transform: scale(.96);
+}
+@keyframes loginAppear {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 600px) {
+  .visitor-login-card {
+    padding: 25px 21px;
+    border-radius: 20px;
+  }
+}
+
