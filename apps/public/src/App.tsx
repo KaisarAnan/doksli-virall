@@ -50,7 +50,78 @@ function getRoute(): Route {
   return { path, page: 'notfound' };
 }
 
+type VisitorProfile = {
+  visitor_id: string;
+  nickname: string;
+};
+
+function readVisitor(): VisitorProfile | null {
+  try {
+    const saved = localStorage.getItem('vt-visitor');
+    if (!saved) return null;
+    const visitor = JSON.parse(saved);
+    if (typeof visitor.visitor_id !== 'string' || typeof visitor.nickname !== 'string') return null;
+    return visitor;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
+  const [visitor, setVisitor] = useState<VisitorProfile | null>(readVisitor);
+  const [tutorialStep, setTutorialStep] = useState<number | null>(() =>
+    localStorage.getItem('vt-tutorial-done') === 'yes' ? null : 0
+  );
+
+  const returningVisitor = useRef(Boolean(readVisitor()));
+
+  useEffect(() => {
+    if (!visitor || !returningVisitor.current || !supabase) return;
+    returningVisitor.current = false;
+    void supabase.rpc('touch_visitor', {
+      p_visitor_id: visitor.visitor_id
+    }).then(({ error }) => {
+      if (error) console.error('Gagal memperbarui aktivitas:', error.message);
+    });
+  }, [visitor]);
+  const [nicknameInput, setNicknameInput] = useState('');
+
+  async function loginVisitor() {
+    const nickname = nicknameInput.trim();
+    if (nickname.length < 2 || nickname.length > 24) {
+      alert('Nickname harus 2 sampai 24 karakter.');
+      return;
+    }
+    if (!supabase) {
+      alert('Koneksi belum tersedia. Coba lagi nanti.');
+      return;
+    }
+
+    const profile: VisitorProfile = {
+      visitor_id: crypto.randomUUID(),
+      nickname
+    };
+
+    const { error } = await supabase.rpc('register_visitor', {
+      p_visitor_id: profile.visitor_id,
+      p_nickname: profile.nickname
+    });
+
+    if (error) {
+      console.error('Visitor registration failed:', error.message);
+      alert('Pendaftaran gagal. Silakan coba lagi.');
+      return;
+    }
+
+    try {
+      localStorage.setItem('vt-visitor', JSON.stringify(profile));
+      setVisitor(profile);
+      setNicknameInput('');
+    } catch {
+      alert('Profil tidak dapat disimpan di perangkat ini.');
+    }
+  }
+
   const [items, setItems] = useState<LinkItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSetting[]>([]);
@@ -373,6 +444,74 @@ export default function App() {
         <h1>{title}</h1>
         {description && <p className="sub">{description}</p>}
       </div>
+    );
+  }
+
+  if (!visitor) {
+    return (
+      <main className="shell">
+        <section style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px'
+        }}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void loginVisitor();
+            }}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              padding: '32px 24px',
+              background: 'var(--surface, #181C23)',
+              border: '1px solid var(--border, #303945)',
+              borderRadius: '20px',
+              textAlign: 'center'
+            }}
+          >
+            <div style={{ fontSize: '38px', marginBottom: '14px' }}>◉</div>
+            <h1 style={{ marginBottom: '8px' }}>
+              Viral<span style={{ color: '#7894A8' }}>Tambayan</span>
+            </h1>
+            <p style={{ color: 'var(--muted, #929BA6)', marginBottom: '26px' }}>
+              Maligayang pagdating! Ilagay ang iyong nickname upang makapasok.
+            </p>
+            <input
+              value={nicknameInput}
+              onChange={(event) => setNicknameInput(event.target.value)}
+              placeholder="Iyong nickname"
+              minLength={2}
+              maxLength={24}
+              required
+              autoComplete="nickname"
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '15px',
+                borderRadius: '12px',
+                border: '1px solid #303945',
+                background: '#101216',
+                color: '#E0E3E7',
+                fontSize: '16px',
+                marginBottom: '14px'
+              }}
+            />
+            <button
+              type="submit"
+              className="watch-button"
+              style={{ width: '100%', justifyContent: 'center' }}
+            >
+              Masuk ke Tambayan <ChevronRight size={17} />
+            </button>
+            <small style={{ display: 'block', marginTop: '18px', color: '#929BA6' }}>
+              Nickname 2–24 karakter.
+            </small>
+          </form>
+        </section>
+      </main>
     );
   }
 
@@ -735,6 +874,91 @@ export default function App() {
         >
           <ArrowUp size={20} />
         </button>
+      )}
+
+
+      {tutorialStep !== null && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9999,
+          background: 'rgba(0,0,0,.82)', display: 'flex',
+          alignItems: 'center', justifyContent: 'center', padding: '22px'
+        }}>
+          <section style={{
+            width: '100%', maxWidth: '390px', padding: '26px',
+            background: '#181C23', border: '1px solid #526B80',
+            borderRadius: '20px', textAlign: 'center',
+            boxShadow: '0 20px 70px rgba(0,0,0,.5)'
+          }}>
+            <div style={{ color: '#7894A8', fontSize: '12px', letterSpacing: '2px' }}>
+              PANDUAN VIRALTAMBAYAN
+            </div>
+            <div style={{ fontSize: '34px', margin: '18px 0' }}>
+              {['👋', '🔎', '📂', '📰', '▶️'][tutorialStep]}
+            </div>
+            <h2 style={{ color: '#E0E3E7', marginBottom: '12px' }}>
+              {[
+                'Maligayang pagdating!',
+                'Maghanap ng kuwento',
+                'Pumili ng kategorya',
+                'Piliin ang nilalaman',
+                'Panoorin ang kuwento'
+              ][tutorialStep]}
+            </h2>
+            <p style={{ color: '#929BA6', lineHeight: 1.7, minHeight: '72px' }}>
+              {[
+                'Ito ang ViralTambayan. Dito makikita ang mga trending na kuwento at nilalaman.',
+                'Gamitin ang search bar para hanapin ang kuwentong gusto mong makita.',
+                'Pumili ng kategorya para mas madaling makita ang paksang interesado ka.',
+                'Pindutin ang isang content card para buksan ang detalye nito.',
+                'Sa detail page, pindutin ang Panoorin upang buksan ang link ng nilalaman.'
+              ][tutorialStep]}
+            </p>
+            <div style={{ color: '#7894A8', fontSize: '12px', margin: '18px 0' }}>
+              HAKBANG {tutorialStep + 1} / 5
+            </div>
+            <div style={{ display: 'flex', gap: '9px' }}>
+              <button className="watch-button" style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => {
+                  localStorage.setItem('vt-tutorial-done', 'yes');
+                    if (visitor && supabase) {
+                      void supabase.rpc('complete_visitor_tutorial', {
+                        p_visitor_id: visitor.visitor_id
+                      }).then(({ error }) => {
+                        if (error) console.error('Gagal menyimpan status tutorial:', error.message);
+                      });
+                    }
+                  setTutorialStep(null);
+                }}>
+                Laktawan
+              </button>
+              {tutorialStep > 0 && (
+                <button className="watch-button" style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={() => setTutorialStep(tutorialStep - 1)}>
+                  Balik
+                </button>
+              )}
+              <button className="watch-button" style={{ flex: 1, justifyContent: 'center' }}
+                onClick={() => {
+                  if (tutorialStep === 4) {
+                    localStorage.setItem('vt-tutorial-done', 'yes');
+                    if (visitor && supabase) {
+                      void supabase.rpc('complete_visitor_tutorial', {
+                        p_visitor_id: visitor.visitor_id
+                      }).then(({ error }) => {
+                        if (error) console.error('Gagal menyimpan status tutorial:', error.message);
+                      });
+                    }
+                    setTutorialStep(null);
+                  } else {
+                    setTutorialStep(tutorialStep + 1);
+                  }
+                }}>
+                {tutorialStep === 4 ? 'Tapos' : 'Susunod'}
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </section>
+        </div>
       )}
 
       <footer>      <nav className="mobile-bottom-nav" aria-label="Navigasyon sa mobile">
