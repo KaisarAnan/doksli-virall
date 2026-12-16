@@ -21,7 +21,13 @@ type VisitorRow = {
   last_seen_at: string;
   visit_count: number;
   tutorial_completed: boolean;
+  country_code: string | null;
 };
+
+function countryFlag(code?: string | null) {
+  if (!code || !/^[A-Z]{2}$/i.test(code)) return "🌐";
+  return String.fromCodePoint(...code.toUpperCase().split("").map(char => 127397 + char.charCodeAt(0)));
+}
 
 type LinkRow = {
   id: string;
@@ -122,8 +128,8 @@ export default function App() {
     ]);
 
     const { data: visitorsData, error: visitorsError } = await supabase
-      .from('visitors')
-      .select('visitor_id,nickname,created_at,last_seen_at,visit_count,tutorial_completed')
+      .from("visitors")
+      .select("visitor_id,nickname,created_at,last_seen_at,visit_count,tutorial_completed,country_code")
       .order('created_at', { ascending: false });
 
     if (visitorsError) setMessage('Gagal memuat pengunjung: ' + visitorsError.message);
@@ -1065,6 +1071,7 @@ export default function App() {
                   <thead>
                     <tr>
                       <th>Nickname / Visitor ID</th>
+                      <th>Negara</th>
                       <th>Bergabung</th>
                       <th>Terakhir Aktif</th>
                       <th>Kunjungan</th>
@@ -1080,6 +1087,7 @@ export default function App() {
                             {visitor.visitor_id}
                           </small>
                         </td>
+                        <td>{countryFlag(visitor.country_code)} {visitor.country_code || "Tidak diketahui"}</td>
                         <td>{visitor.created_at ? new Date(visitor.created_at).toLocaleDateString('id-ID') : '-'}</td>
                         <td>{visitor.last_seen_at ? new Date(visitor.last_seen_at).toLocaleString('id-ID') : '-'}</td>
                         <td>{visitor.visit_count ?? 0}</td>
@@ -1087,7 +1095,7 @@ export default function App() {
                       </tr>
                     ))}
                     {!visitors.length && (
-                      <tr><td colSpan={5}>Belum ada data pengunjung atau akses database belum tersedia.</td></tr>
+                      <tr><td colSpan={6}>Belum ada data pengunjung atau akses database belum tersedia.</td></tr>
                     )}
                   </tbody>
                 </table>

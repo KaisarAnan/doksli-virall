@@ -78,11 +78,19 @@ export default function App() {
   useEffect(() => {
     if (!visitor || !returningVisitor.current || !supabase) return;
     returningVisitor.current = false;
-    void supabase.rpc('touch_visitor', {
-      p_visitor_id: visitor.visitor_id
-    }).then(({ error }) => {
-      if (error) console.error('Gagal memperbarui aktivitas:', error.message);
-    });
+    void (async () => {
+      try {
+        const response = await fetch("/api/visitor-country", { cache: "no-store" });
+        const result = await response.json();
+        const { error } = await supabase.rpc("touch_visitor", {
+          p_visitor_id: visitor.visitor_id,
+          p_country_code: result.country_code
+        });
+        if (error) console.error("Gagal memperbarui aktivitas:", error.message);
+      } catch (error) {
+        console.error("Deteksi negara gagal:", error);
+      }
+    })();
   }, [visitor]);
   const [nicknameInput, setNicknameInput] = useState('');
 
@@ -102,9 +110,19 @@ export default function App() {
       nickname
     };
 
-    const { error } = await supabase.rpc('register_visitor', {
+    let countryCode: string | null = null;
+    try {
+      const response = await fetch("/api/visitor-country", { cache: "no-store" });
+      const result = await response.json();
+      countryCode = result.country_code;
+    } catch (error) {
+      console.warn("Negara tidak terdeteksi:", error);
+    }
+
+    const { error } = await supabase.rpc("register_visitor", {
       p_visitor_id: profile.visitor_id,
-      p_nickname: profile.nickname
+      p_nickname: profile.nickname,
+      p_country_code: countryCode
     });
 
     if (error) {
