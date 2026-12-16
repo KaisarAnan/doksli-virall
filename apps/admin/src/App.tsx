@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   LogOut, Plus, LayoutDashboard, Tags, Trash2, Pencil, X,
   Upload, Copy, Image, Menu, FileText, Home, ExternalLink,
-  CheckCircle2, Clock3, Eye, Settings
+  CheckCircle2, Clock3, Eye, Settings, Users
 } from 'lucide-react';
 import { supabase } from './supabase';
 
@@ -12,6 +12,15 @@ type Category = {
   slug: string;
   description: string | null;
   is_active: boolean;
+};
+
+type VisitorRow = {
+  visitor_id: string;
+  nickname: string;
+  created_at: string;
+  last_seen_at: string;
+  visit_count: number;
+  tutorial_completed: boolean;
 };
 
 type LinkRow = {
@@ -32,7 +41,8 @@ const navItems = [
   { id: 'konten', label: 'Kelola Konten', icon: FileText },
   { id: 'kategori', label: 'Kategori', icon: Tags },
   { id: 'foto-url', label: 'Foto to URL', icon: Image },
-  { id: 'pengaturan', label: 'Pengaturan Website', icon: Settings }
+  { id: 'pengaturan', label: 'Pengaturan Website', icon: Settings },
+  { id: 'pengunjung', label: 'Pengunjung', icon: Users }
 ];
 
 export default function App() {
@@ -48,6 +58,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [rows, setRows] = useState<LinkRow[]>([]);
+  const [visitors, setVisitors] = useState<VisitorRow[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [message, setMessage] = useState('');
 
@@ -109,6 +120,14 @@ export default function App() {
         .select('setting_key,setting_value')
         .eq('is_public', true)
     ]);
+
+    const { data: visitorsData, error: visitorsError } = await supabase
+      .from('visitors')
+      .select('visitor_id,nickname,created_at,last_seen_at,visit_count,tutorial_completed')
+      .order('created_at', { ascending: false });
+
+    if (visitorsError) setMessage('Gagal memuat pengunjung: ' + visitorsError.message);
+    else setVisitors((visitorsData || []) as VisitorRow[]);
 
     if (linksResult.error) setMessage(linksResult.error.message);
     else {
@@ -1012,6 +1031,69 @@ export default function App() {
             </>
           )}
 
+
+          {page === 'pengunjung' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">COMMUNITY</p>
+                  <h1>Pengunjung</h1>
+                  <p>Daftar profil dan aktivitas pengunjung ViralTambayan.</p>
+                </div>
+                <button className="primary-button" onClick={() => void load()}>
+                  <Clock3 size={17} /> Perbarui Data
+                </button>
+              </div>
+
+              <div className="stats-grid">
+                <article className="stat-card">
+                  <span className="stat-icon"><Users size={19} /></span>
+                  <p>Total Pengunjung</p>
+                  <strong>{visitors.length}</strong>
+                  <small>Profil terdaftar</small>
+                </article>
+                <article className="stat-card">
+                  <span className="stat-icon"><CheckCircle2 size={19} /></span>
+                  <p>Tutorial Selesai</p>
+                  <strong>{visitors.filter(v => v.tutorial_completed).length}</strong>
+                  <small>Pengunjung menyelesaikan panduan</small>
+                </article>
+              </div>
+
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nickname / Visitor ID</th>
+                      <th>Bergabung</th>
+                      <th>Terakhir Aktif</th>
+                      <th>Kunjungan</th>
+                      <th>Tutorial</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visitors.map(visitor => (
+                      <tr key={visitor.visitor_id}>
+                        <td>
+                          <strong>{visitor.nickname}</strong>
+                          <small style={{ display: 'block', opacity: .65, marginTop: 5 }}>
+                            {visitor.visitor_id}
+                          </small>
+                        </td>
+                        <td>{visitor.created_at ? new Date(visitor.created_at).toLocaleDateString('id-ID') : '-'}</td>
+                        <td>{visitor.last_seen_at ? new Date(visitor.last_seen_at).toLocaleString('id-ID') : '-'}</td>
+                        <td>{visitor.visit_count ?? 0}</td>
+                        <td>{visitor.tutorial_completed ? 'Selesai' : 'Belum selesai'}</td>
+                      </tr>
+                    ))}
+                    {!visitors.length && (
+                      <tr><td colSpan={5}>Belum ada data pengunjung atau akses database belum tersedia.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
 
           {page === 'pengaturan' && (
             <>
