@@ -109,7 +109,7 @@ export default function App() {
 
     if (error) {
       console.error('Visitor registration failed:', error.message);
-      alert('Pendaftaran gagal. Silakan coba lagi.');
+      alert('Pendaftaran gagal: ' + error.message);
       return;
     }
 
