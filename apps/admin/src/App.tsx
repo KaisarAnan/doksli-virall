@@ -52,6 +52,17 @@ const navItems = [
 ];
 
 export default function App() {
+  const [language, setLanguage] = useState<'fil' | 'id' | 'en'>(() => {
+    const v = localStorage.getItem('vt-language');
+    return v === 'id' || v === 'en' ? v : 'fil';
+  });
+  useEffect(() => localStorage.setItem('vt-language', language), [language]);
+  const words = {
+    fil: ['Admin Login', 'Mag-sign in gamit ang administrator account.', 'Email address', 'Password', 'Mag-sign in', 'Nakalimutan ang password?', 'Wika'],
+    id: ['Login Admin', 'Masuk menggunakan akun administrator.', 'Alamat email', 'Kata sandi', 'Masuk', 'Lupa kata sandi?', 'Bahasa'],
+    en: ['Admin Login', 'Sign in using your administrator account.', 'Email address', 'Password', 'Sign in', 'Forgot password?', 'Language']
+  }[language];
+
   const [session, setSession] = useState<any>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -612,26 +623,35 @@ export default function App() {
     return (
       <main className="login">
         <form onSubmit={login}>
-          <p className="eyebrow">DOKSLIVIRALL CMS</p>
-          <h1>Admin Login</h1>
-          <p>Masuk menggunakan akun admin Supabase.</p>
+          <div className="login-top">
+            <p className="eyebrow">DOKSLIVIRALL CMS</p>
+            <label className="login-language">{words[6]}
+              <select value={language} onChange={e => setLanguage(e.target.value as 'fil' | 'id' | 'en')}>
+                <option value="fil">Filipino</option>
+                <option value="id">Indonesia</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+          </div>
+          <h1>{words[0]}</h1>
+          <p>{words[1]}</p>
           <input
             type="email"
-            placeholder="Email"
+            placeholder={words[2]}
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
           />
           <input
             type="password"
-            placeholder="Password"
+            placeholder={words[3]}
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
           />
-          <button>Masuk</button>
+          <button>{words[4]}</button>
           <button type="button" className="login-secondary" onClick={resetPassword}>
-            Lupa Password?
+            {words[5]}
           </button>
           {message && <small>{message}</small>}
         </form>
@@ -1067,7 +1087,7 @@ export default function App() {
               </div>
 
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table visitor-table">
                   <thead>
                     <tr>
                       <th>Nickname / Visitor ID</th>
@@ -1087,7 +1107,7 @@ export default function App() {
                             {visitor.visitor_id}
                           </small>
                         </td>
-                        <td>{countryFlag(visitor.country_code)} {visitor.country_code || "Tidak diketahui"}</td>
+                        <td><span className="country-badge">{countryFlag(visitor.country_code)} {visitor.country_code || "Tidak diketahui"}</span></td>
                         <td>{visitor.created_at ? new Date(visitor.created_at).toLocaleDateString('id-ID') : '-'}</td>
                         <td>{visitor.last_seen_at ? new Date(visitor.last_seen_at).toLocaleString('id-ID') : '-'}</td>
                         <td>{visitor.visit_count ?? 0}</td>

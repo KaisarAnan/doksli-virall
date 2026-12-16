@@ -68,6 +68,17 @@ function readVisitor(): VisitorProfile | null {
 }
 
 export default function App() {
+  const [language, setLanguage] = useState<'fil' | 'id' | 'en'>(() => {
+    const v = localStorage.getItem('vt-language');
+    return v === 'id' || v === 'en' ? v : 'fil';
+  });
+  useEffect(() => localStorage.setItem('vt-language', language), [language]);
+  const words = {
+    fil: ['Maligayang pagdating sa tambayan!', 'Ilagay ang iyong nickname upang makapasok.', 'Iyong nickname', 'Pumasok sa Tambayan', 'Nickname: 2–24 na karakter.', 'Wika'],
+    id: ['Selamat datang di ViralTambayan!', 'Masukkan nickname untuk melanjutkan.', 'Nickname Anda', 'Masuk ke Tambayan', 'Nickname: 2–24 karakter.', 'Bahasa'],
+    en: ['Welcome to ViralTambayan!', 'Enter your nickname to continue.', 'Your nickname', 'Enter Tambayan', 'Nickname: 2–24 characters.', 'Language']
+  }[language];
+
   const [visitor, setVisitor] = useState<VisitorProfile | null>(readVisitor);
   const [tutorialStep, setTutorialStep] = useState<number | null>(() =>
     localStorage.getItem('vt-tutorial-done') === 'yes' ? null : 0
@@ -480,27 +491,24 @@ export default function App() {
               event.preventDefault();
               void loginVisitor();
             }}
-            style={{
-              width: '100%',
-              maxWidth: '420px',
-              padding: '32px 24px',
-              background: 'var(--surface, #181C23)',
-              border: '1px solid var(--border, #303945)',
-              borderRadius: '20px',
-              textAlign: 'center'
-            }}
+            className="visitor-login-card"
           >
-            <div style={{ fontSize: '38px', marginBottom: '14px' }}>◉</div>
-            <h1 style={{ marginBottom: '8px' }}>
-              Viral<span style={{ color: '#7894A8' }}>Tambayan</span>
-            </h1>
-            <p style={{ color: 'var(--muted, #929BA6)', marginBottom: '26px' }}>
-              Maligayang pagdating! Ilagay ang iyong nickname upang makapasok.
-            </p>
+            <div className="visitor-login-top">
+              <span className="visitor-login-mark">◉</span>
+              <label className="visitor-language">{words[5]}
+                <select value={language} onChange={e => setLanguage(e.target.value as 'fil' | 'id' | 'en')}>
+                  <option value="fil">Filipino</option>
+                  <option value="id">Indonesia</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+            </div>
+            <h1 className="visitor-login-title">Viral<span>Tambayan</span></h1>
+            <p className="visitor-login-desc">{words[0]}<br />{words[1]}</p>
             <input
               value={nicknameInput}
               onChange={(event) => setNicknameInput(event.target.value)}
-              placeholder="Iyong nickname"
+              placeholder={words[2]}
               minLength={2}
               maxLength={24}
               required
@@ -522,10 +530,10 @@ export default function App() {
               className="watch-button"
               style={{ width: '100%', justifyContent: 'center' }}
             >
-              Masuk ke Tambayan <ChevronRight size={17} />
+              {words[3]} <ChevronRight size={17} />
             </button>
             <small style={{ display: 'block', marginTop: '18px', color: '#929BA6' }}>
-              Nickname 2–24 karakter.
+              {words[4]}
             </small>
           </form>
         </section>
