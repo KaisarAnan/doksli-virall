@@ -142,6 +142,11 @@ const __uiTranslations: Record<string, string[]> = {
 "Bumalik sa itaas": ["Bumalik sa itaas","Kembali ke atas","Back to top"],
 "PANDUAN VIRALTAMBAYAN": ["GABAY SA VIRALTAMBAYAN","PANDUAN VIRALTAMBAYAN","VIRALTAMBAYAN GUIDE"],
 "Maligayang pagdating!": ["Maligayang pagdating!","Selamat datang!","Welcome!"],
+"Ito ang ViralTambayan. Dito makikita ang mga trending na kuwento at nilalaman.": ["Ito ang ViralTambayan. Dito makikita ang mga trending na kuwento at nilalaman.","Ini ViralTambayan. Di sini kamu bisa menemukan cerita dan konten yang sedang tren.","This is ViralTambayan. Discover trending stories and content here."],
+"Gamitin ang search bar para hanapin ang kuwentong gusto mong makita.": ["Gamitin ang search bar para hanapin ang kuwentong gusto mong makita.","Gunakan kolom pencarian untuk menemukan cerita yang ingin kamu lihat.","Use the search bar to find the story you want to see."],
+"Pumili ng kategorya para mas madaling makita ang paksang interesado ka.": ["Pumili ng kategorya para mas madaling makita ang paksang interesado ka.","Pilih kategori agar lebih mudah menemukan topik yang kamu minati.","Choose a category to find topics that interest you more easily."],
+"Pindutin ang isang content card para buksan ang detalye nito.": ["Pindutin ang isang content card para buksan ang detalye nito.","Tekan kartu konten untuk membuka halaman detailnya.","Tap a content card to open its details."],
+"Sa detail page, pindutin ang Panoorin upang buksan ang link ng nilalaman.": ["Sa detail page, pindutin ang Panoorin upang buksan ang link ng nilalaman.","Di halaman detail, tekan Tonton untuk membuka tautan konten.","On the detail page, tap Watch to open the content link."],
 "Maghanap ng kuwento": ["Maghanap ng kuwento","Cari cerita","Find a story"],
 "Pumili ng kategorya": ["Pumili ng kategorya","Pilih kategori","Choose a category"],
 "Piliin ang nilalaman": ["Piliin ang nilalaman","Pilih konten","Choose content"],
@@ -363,8 +368,17 @@ const tr = (value: string): string => {
         en: { home: 'Home', search: 'Search', logout: 'Log out', confirmLogout: 'Are you sure you want to log out of ViralTambayan?', searchPlaceholder: 'Search content...', back: 'Back to Home', menu: 'Open menu', theme: 'Toggle theme' }
     }[language];
     const [visitor, setVisitor] = useState<VisitorProfile | null>(readVisitor);
-    const [tutorialStep, setTutorialStep] = useState<number | null>(() => localStorage.getItem('vt-tutorial-done') === 'yes' ? null : 0);
+    const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+    const [tutorialStep, setTutorialStep] = useState<number | null>(null);
     const returningVisitor = useRef(Boolean(readVisitor()));
+    useEffect(() => {
+        if (!visitor) {
+            setTutorialStep(null);
+            return;
+        }
+        const tutorialKey = `vt-tutorial-done:${visitor.visitor_id}`;
+        setTutorialStep(localStorage.getItem(tutorialKey) === 'yes' ? null : 0);
+    }, [visitor]);
     useEffect(() => {
         if (!visitor || !returningVisitor.current || !supabase)
             return;
@@ -501,6 +515,7 @@ const tr = (value: string): string => {
     }, []);
     const bannerTouchStart = useRef(0);
     const audioRef = useRef<AudioContext | null>(null);
+    const ambientRef = useRef<{ oscillators: OscillatorNode[]; gain: GainNode } | null>(null);
     useEffect(() => {
         const timer = window.setInterval(() => {
             setActiveBanner(current => (current + 1) % 3);
@@ -539,6 +554,66 @@ const tr = (value: string): string => {
             // Audio is optional.
         }
     }
+    async function toggleAmbientSound() {
+        if (!soundOn) {
+            try {
+                const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+                if (!AudioContextClass) return;
+                const ctx = audioRef.current || new AudioContextClass();
+                audioRef.current = ctx;
+                if (ctx.state === 'suspended') await ctx.resume();
+
+                const master = ctx.createGain();
+                master.gain.setValueAtTime(0, ctx.currentTime);
+                master.gain.linearRampToValueAtTime(0.012, ctx.currentTime + 1.8);
+                master.connect(ctx.destination);
+
+                const first = ctx.createOscillator();
+                const second = ctx.createOscillator();
+                first.type = 'sine';
+                second.type = 'sine';
+                first.frequency.setValueAtTime(110, ctx.currentTime);
+                second.frequency.setValueAtTime(164.81, ctx.currentTime);
+
+                const firstGain = ctx.createGain();
+                const secondGain = ctx.createGain();
+                firstGain.gain.value = 0.65;
+                secondGain.gain.value = 0.35;
+                first.connect(firstGain);
+                second.connect(secondGain);
+                firstGain.connect(master);
+                secondGain.connect(master);
+                first.start();
+                second.start();
+
+                ambientRef.current = { oscillators: [first, second], gain: master };
+                setSoundOn(true);
+            }
+            catch (error) {
+                console.warn('Ambient sound tidak dapat dimulai:', error);
+                setSoundOn(false);
+            }
+        }
+        else {
+            const ambient = ambientRef.current;
+            if (ambient) {
+                const ctx = audioRef.current;
+                if (ctx) {
+                    ambient.gain.gain.cancelScheduledValues(ctx.currentTime);
+                    ambient.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
+                    window.setTimeout(() => {
+                        ambient.oscillators.forEach(oscillator => {
+                            try { oscillator.stop(); } catch { }
+                        });
+                        try { ambient.gain.disconnect(); } catch { }
+                    }, 1000);
+                }
+                ambientRef.current = null;
+            }
+            setSoundOn(false);
+        }
+    }
+
     function go(path: string) {
         playSound();
         navigate(path);
@@ -738,8 +813,8 @@ const tr = (value: string): string => {
     }
     if (!visitor) {
         return (<main className="shell">
-        <section style={{
-                minHeight: '100vh',
+        <section className="visitor-login-stage" style={{
+                minHeight: "100vh",
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -797,14 +872,12 @@ const tr = (value: string): string => {
           <button className="nav-link" onClick={() => go('/')}>{ui.home}</button>
           <button className="nav-link" onClick={() => go('/search')}>{ui.search}</button>
           <button className="nav-link" onClick={() => {
-            if (window.confirm(ui.confirmLogout)) {
-                localStorage.removeItem('vt-visitor');
-                setVisitor(null);
-                setMenuOpen(false);
-            }
-        }}>
-            {tr("Keluar")}</button>
-          <button className="sound-button" onClick={() => setSoundOn(!soundOn)} aria-label={tr("Aktifkan atau matikan suara")}>
+            setMenuOpen(false);
+            setShowLogoutConfirm(true);
+          }}>
+            {tr("Keluar")}
+          </button>
+          <button className="sound-button" onClick={() => { void toggleAmbientSound(); }} aria-label={tr("Aktifkan atau matikan suara")}>
             {soundOn ? <Volume2 size={18}/> : <VolumeX size={18}/>}
           </button>
           <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label={ui.menu}>
@@ -1070,6 +1143,46 @@ const tr = (value: string): string => {
         </button>)}
 
 
+
+      {showLogoutConfirm && (
+        <div
+          className="logout-overlay"
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <section
+            className="logout-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logout-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="logout-modal-icon">↗</div>
+            <p className="logout-eyebrow">VIRALTAMBAYAN</p>
+            <h2 id="logout-title">{tr("Keluar")}</h2>
+            <p className="logout-description">{ui.confirmLogout}</p>
+            <div className="logout-actions">
+              <button
+                className="logout-cancel"
+                onClick={() => setShowLogoutConfirm(false)}
+              >
+                {language === 'id' ? 'Batal' : language === 'en' ? 'Cancel' : 'Kanselahin'}
+              </button>
+              <button
+                className="logout-confirm"
+                onClick={() => {
+                  localStorage.removeItem('vt-visitor');
+                  setShowLogoutConfirm(false);
+                  setMenuOpen(false);
+                  setVisitor(null);
+                }}
+              >
+                {tr("Keluar")}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {tutorialStep !== null && (<div style={{
                 position: 'fixed', inset: 0, zIndex: 9999,
                 background: 'rgba(0,0,0,.82)', display: 'flex',
@@ -1098,11 +1211,11 @@ const tr = (value: string): string => {
             </h2>
             <p style={{ color: '#929BA6', lineHeight: 1.7, minHeight: '72px' }}>
               {[
-                'Ito ang ViralTambayan. Dito makikita ang mga trending na kuwento at nilalaman.',
-                'Gamitin ang search bar para hanapin ang kuwentong gusto mong makita.',
-                'Pumili ng kategorya para mas madaling makita ang paksang interesado ka.',
-                'Pindutin ang isang content card para buksan ang detalye nito.',
-                'Sa detail page, pindutin ang Panoorin upang buksan ang link ng nilalaman.'
+                tr("Ito ang ViralTambayan. Dito makikita ang mga trending na kuwento at nilalaman."),
+                tr("Gamitin ang search bar para hanapin ang kuwentong gusto mong makita."),
+                tr("Pumili ng kategorya para mas madaling makita ang paksang interesado ka."),
+                tr("Pindutin ang isang content card para buksan ang detalye nito."),
+                tr("Sa detail page, pindutin ang Panoorin upang buksan ang link ng nilalaman.")
             ][tutorialStep]}
             </p>
             <div style={{ color: '#7894A8', fontSize: '12px', margin: '18px 0' }}>
@@ -1110,7 +1223,7 @@ const tr = (value: string): string => {
             </div>
             <div style={{ display: 'flex', gap: '9px' }}>
               <button className="watch-button" style={{ flex: 1, justifyContent: 'center' }} onClick={() => {
-                localStorage.setItem('vt-tutorial-done', 'yes');
+                localStorage.setItem(`vt-tutorial-done:${visitor.visitor_id}`, 'yes');
                 if (visitor && supabase) {
                     void supabase.rpc('complete_visitor_tutorial', {
                         p_visitor_id: visitor.visitor_id
@@ -1128,7 +1241,7 @@ const tr = (value: string): string => {
                 </button>)}
               <button className="watch-button" style={{ flex: 1, justifyContent: 'center' }} onClick={() => {
                 if (tutorialStep === 4) {
-                    localStorage.setItem('vt-tutorial-done', 'yes');
+                    localStorage.setItem(`vt-tutorial-done:${visitor.visitor_id}`, 'yes');
                     if (visitor && supabase) {
                         void supabase.rpc('complete_visitor_tutorial', {
                             p_visitor_id: visitor.visitor_id
